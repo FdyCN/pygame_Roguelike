@@ -1,3 +1,4 @@
+# ---- Python ----
 __pycache__/
 *.pyc
 *.pyo
@@ -5,6 +6,28 @@ __pycache__/
 *.pyw
 *.pyz
 
+# ---- 编辑器 / 系统 ----
 .cursor/
-
 .vscode/
+.DS_Store
+
+# ---- 本地环境 ----
+.venv/
+venv/
+
+# ---- 本地笔记（过程记录/调试日志，不进仓库）----
+docs/_local/
+
+# ---- 运行时产物 ----
+saves/
+test_saves/
+.pytest_cache/
+
+# ---- 不进仓库的素材 ----
+# 1) 授权只允许「个人/非商用」或「仅非商用」的素材，只留在本地：
+#    Raven Fantasy Icons、BDragon Pixel Effect RPG 等（详见 assets/LICENSES.md）
+assets/_archive/
+
+# 2) 第三方 Freebie 的原始图集：CraftPix 授权禁止再分发源文件本身。
+#    自己跑 tools/build_world.py 时需要先从 CraftPix 下载放到这个路径。
+assets/maps/FieldsTileset.png
