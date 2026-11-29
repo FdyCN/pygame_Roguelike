@@ -1,120 +1,143 @@
-# 游戏名字还没想好
+# 像素生存 · Pixel Survivors
 
-这是一个使用 Cursor + Pygame 开发的2D像素风肉鸽游戏。边玩边学。
+一个用 Python + Pygame 写的 2D 像素风肉鸽（类《吸血鬼幸存者》）。
+自动攻击、越打越多、边打边升级。
 
-**（35% cursor聊天与生成 + 15% 游戏策划与需求分析 + 15% debug + 15% codereview + 10% 找素材 + 4% 开开脑洞 + 4% 等待时玩手机 + 1% 写一些没有意义的README）**
+> **这是 v2。** 最初是 2024 年用 Cursor + Claude 3.5 Sonnet 做的练手项目（v1），
+> 2026 年重做了一遍：修掉近战判定失效等遗留 bug、统一美术风格、加了元素反应和打击感、
+> 把所有素材换成可免费商用的。
+>
+> 👉 **[v1 → v2 前后对照](docs/v1-vs-v2.md)**
+> 　  v1 源码：`git switch v1.0-cursor`（[GitHub 上查看](https://github.com/FdyCN/pygame_Roguelike/tree/v1.0-cursor)）
+
+![实机画面](docs/images/v2-gameplay.png)
+
+## 运行
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+python src/main.py
+```
+
+需要 **Python 3.10+**（开发环境是 3.13）。
+依赖只有三个：`pygame-ce` / `pytmx` / `pyscroll`。
+
+## 操作
+
+| 键 | 作用 |
+|---|---|
+| `WASD` | 移动 |
+| `ESC` | 暂停 / 返回 |
+| `↑↓` `W/S` + `Enter` | 菜单选择 |
+| `F2` | 显示碰撞轮廓（调试） |
+| `F11` | 全屏 |
+
+武器是自动攻击的，你只需要走位、躲弹、捡经验。
+
+## 玩法
+
+- 4 个英雄，起始武器和成长曲线不同
+- 9 种敌人（近战 / 远程 / 精英），随游戏时间加权刷怪
+- 3 张地图（苔庭 / 霜原 / 烬土），同一套地形不同色调
+- 6 把武器（3 种原型各不同）、3 个武器槽 + 3 个被动槽，升级时三选一
+- 元素系统：火/冰/毒/雷，敌人有元素变体与抗性，双元素触发 6 种反应
+- 打击感：伤害数字 / 命中闪白 / 屏震 / 命中停顿（hitstop）+ 暴击
+- 3 张存档位
+
+## 架构
+
+想看模块划分、一帧的执行顺序、以及「加武器/加敌人/加地图要改哪里」，见
+[`docs/architecture.md`](docs/architecture.md)。
 
 ## 项目结构
 
 ```
-game_python/
-├── assets/          # 游戏资源文件
-│   ├── images/     # 图片资源
-│   ├── sounds/     # 音效资源
-│   └── fonts/      # 字体资源
-├── saves/          # 存档文件夹
-├── src/            # 源代码
-│   ├── main.py     # 游戏入口
-│   └── modules/    # 游戏模块
-│       ├── components/      # Player组件
-│       ├── enemies/         # 敌人相关
-│       ├── weapons/         # 武器相关
-│       ├── items/           # 物品相关
-│       ├── menus/           # 菜单相关
-│       ├── game.py          # 游戏主逻辑
-│       ├── hero_config.py   # 不同英雄特性
-│       ├── player.py        # 玩家类
-│       ├── menu.py          # 菜单基类
-│       ├── ui.py            # UI系统
-│       ├── utils.py         # 工具函数
-│       ├── upgrade_system.py # 升级系统
-│       ├── save_system.py   # 存档系统
-│       └── resource_manager.py # 资源管理器
-├── requirements.txt  # 项目依赖
-└── README.md        # 项目说明
+src/
+  main.py                    入口：60fps 主循环 + dt 钳制
+  modules/
+    game.py                  总控（状态机 / 碰撞 / 渲染）
+    player.py                玩家门面（6 个组件组合）
+    components/              动画 / 移动 / 生命 / 武器 / 被动 / 成长
+    enemies/                 敌人基类 + 类型 + 刷怪管理 + 数值配置
+    weapons/                 武器（5 种原型 + 数据表，加武器只改配置）
+    elements.py              元素与元素反应表
+    items/                   掉落物
+    menus/                   主菜单 / 选人 / 存档
+    menu.py                  暂停 / 升级 / 游戏结束
+    ui.py                    HUD
+    effects/                 打击感（伤害数字 / 闪白 / 屏震 / hitstop）
+    map_manager.py           TMX 地图加载与渲染
+    resource_manager.py      图片 / 动画 / 音频（按路径缓存）
+    hero_config.py           英雄配置
+    maps_config.py           地图列表
+    save_system.py           存档
+    upgrade_system.py        升级池
+    utils.py                 字体 / 色板 / 遮罩碰撞
+
+assets/
+  packs/pixel_adventure/     PixelFrog 原包（CC0）
+  fonts/                     Fusion Pixel（OFL，含中文）
+  maps/                      地图、图集、缩略图
+  images/ui/icons/           脚本生成的图标
+  images/effects/            脚本生成的特效
+  sounds/                    脚本合成的音效
+  LICENSES.md                素材来源与授权（加素材前先看这个）
+
+tools/
+  fetch_assets.py            拉取 CC0 素材
+  build_world.py             调色 + 生成图集 / 地图 / 缩略图
+  build_icons.py             生成图标 + 爆炸特效 + 投射物
+  build_skins.py             生成敌人元素皮肤（9×4）
+  build_audio.py             合成音效
+  check_assets.py            素材自检
+  screenshot.py              无头跑一局并截图（冒烟测试）
+
+tests/                       28 个用例
 ```
 
-## 安装
+## 开发
 
-1. 确保已安装Python 3.8或更高版本
-2. 安装依赖：
 ```bash
-pip install -r requirements.txt
-```
-3. cursor版本：0.47.8
-4. LLM: claude-3.7-sonnet
+# 测试
+python -m pytest tests -q
 
-## 运行
+# 素材自检（配置里引用的文件是否都在）
+python tools/check_assets.py
 
-在项目根目录下运行：
-```bash
-python src/main.py
+# 不开窗口跑一局并截图（顺便验证没有崩）
+python tools/screenshot.py 60 /tmp/shots
 ```
 
-## 游戏控制
+### 加内容要改哪里
 
-- WASD：移动
-- ESC：暂停游戏
-- 空格：确认/选择
-
-## 游戏特性
-
-- 多种敌人类型（幽灵、萝卜、蝙蝠、史莱姆）
-- 武器系统（飞刀、火球、冰霜新星）
-- 升级系统
-- 存档系统
-- 物品掉落系统
-- 动画系统
-- 音效系统
-
-## 开发说明
-
-- 使用Python 3.8+
-- 基于Pygame 2.5.0
-- 采用面向对象设计
-- 模块化架构
-- 支持存档功能
-- 完整的资源管理系统
-
-## 游戏特点
-
-- 自动攻击系统
-- 升级系统
-- 敌人生成系统
-- 难度随时间递增
-
-
-## 当前实现
-- 玩玩看就知道了
-
-## 待实现功能
-- [ ] 重构存档系统，感觉没必要支持存档（这个类型的游戏，没有开不同存档分支的必要）
-- [ ] 添加更多武器类型
-  - [x] 添加了火球术、冰霜新星的代码
-  - [x] 完善火球术、冰霜新星的逻辑和特效
-  - [x] 添加武器debuff效果，支持燃烧、减速。
-  - [ ] 增强debuff系统，实现属性的相生相克，如：冰+火会让两种特效均失效；雷+火能够提升更多伤害等。
-- [ ] 添加系统素材
-  - [ ] 添加音效
-  - [x] 添加一张基础地图
-  - [ ] 扩展地图种类
-- [ ] 敌人系统扩展，攻击方式和debuff判定等
-  - [x] 添加Ghost\Radish\Bat\Slime三种敌人，其中Bat属于小boss类型，Slime属于远程攻击敌人
-  - [ ] 优化敌人生成数量、时间等策略 
-- [ ] 优化物品掉落系统
-  - [ ] 宝箱掉落与抽奖逻辑
-  - [ ] 不同的经验球类型
-  - [ ] 随机生成可击破的道具
-- [ ] 交互菜单
-  - [x] 主菜单、暂停菜单支持保存游戏和读取游戏
-  - [ ] 开始新游戏，支持英雄选择、难易度选择
-  - [ ] 支持设置
-  - [ ] 支持全局的技能属性
+| 想加 | 改 |
+|---|---|
+| 一个英雄 | `hero_config.py` 加一条（图放 `assets/packs/...`） |
+| 一种敌人 | `enemy_config.py` 加一条 + `enemies/types/` 加个空类（行为全由配置驱动） |
+| 一把武器 | `weapons/weapons_data.py` 加数值 + `weapons/types/` 加一个类 + `weapon_utils.py` 注册 |
+| 一张地图 | `tools/build_world.py` 加一套色板，或在 Tiled 里画，再在 `maps_config.py` 登记 |
+| 一个被动 | `upgrade_system.py` 的 `passive_upgrades` 加一条 |
+| 一把武器 | `weapons/weapons_data.py` 加一段配置 + `tools/build_icons.py` 加一个图标（**不用写类**） |
+| 一种元素 | `modules/elements.py` 的 `ELEMENTS` / `REACTIONS` 加条目 |
 
 ## 致谢
-素材：
-- Ninja_Frog\Ghost\Bat\Radish 来自：[pixel-adventure](https://pixelfrog-assets.itch.io/pixel-adventure-1)
-- weapons\passives image 来自：[raven-fantasy-icons](https://clockworkraven.itch.io/raven-fantasy-icons)
-- chest image 来自：[Assorted RPG Icons ](https://merchant-shade.itch.io/16x16-mixed-rpg-icons)
-- explotion 来自：[Pixel Effect RPG Part](https://bdragon1727.itch.io/64x64-pixel-effect-rpg-part-1)
-- map tile 来自：[Pixel Art Tileset](https://craftpix.net/freebies/free-fields-tileset-pixel-art-for-tower-defense/)
+
+素材全部可免费商用，来源见 [`assets/LICENSES.md`](assets/LICENSES.md)：
+
+- 角色 / 敌人 / 掉落 / 背景：[PixelFrog · Pixel Adventure 1](https://pixelfrog-assets.itch.io/pixel-adventure-1)（CC0）
+- 地图底图：[CraftPix · Free Fields Tileset](https://craftpix.net/freebies/free-fields-tileset-pixel-art-for-tower-defense/)（Freebie，经重新调色）
+- 字体：[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)（SIL OFL 1.1）
+- 图标 / 特效 / 音效：本项目脚本生成
+
+## 还没做
+
+- [ ] 宝箱抽奖、可击破木箱
+- [ ] 设置界面（音量、按键）
+- [ ] 全局元进度（解锁英雄 / 地图）
+
+## License
+
+代码 MIT（见 `LICENSE`）。素材各自授权见 `assets/LICENSES.md`。
