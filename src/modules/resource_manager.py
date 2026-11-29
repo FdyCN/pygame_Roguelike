@@ -1,55 +1,39 @@
 import os
 import pygame
 
+
 class SpriteSheet:
-    """精灵表类，用于管理包含多帧动画的图片"""
-    def __init__(self, image):
+    """精灵表：负责从一张长图里切帧。"""
+
+    def __init__(self, image, path=""):
         self.sheet = image
+        self.path = path
 
     def get_sprite(self, x, y, width, height):
-        """从精灵表中获取单帧图像
-        
-        Args:
-            x: 帧的x坐标
-            y: 帧的y坐标
-            width: 帧的宽度
-            height: 帧的高度
-            
-        Returns:
-            pygame.Surface: 裁剪出的单帧图像
-        """
         sprite = pygame.Surface((width, height), pygame.SRCALPHA)
         sprite.blit(self.sheet, (0, 0), (x, y, width, height))
         return sprite
 
+
 class Animation:
-    """动画类，用于管理一组帧的播放"""
+    """一组帧的播放状态。每个实体持有自己的实例，互不干扰。"""
+
+    __slots__ = ("frames", "frame_duration", "loop", "current_frame", "timer", "finished")
+
     def __init__(self, frames, frame_duration=0.1, loop=True):
-        """
-        Args:
-            frames: 帧列表
-            frame_duration: 每帧持续时间(秒)
-            loop: 是否循环播放
-        """
         self.frames = frames
-        self.frame_duration = frame_duration
+        self.frame_duration = max(0.001, frame_duration)
         self.loop = loop
         self.current_frame = 0
-        self.timer = 0
+        self.timer = 0.0
         self.finished = False
 
     def update(self, dt):
-        """更新动画状态
-        
-        Args:
-            dt: 时间增量
-        """
-        if self.finished:
+        if self.finished or len(self.frames) <= 1:
             return
-
         self.timer += dt
-        if self.timer >= self.frame_duration:
-            self.timer = 0
+        while self.timer >= self.frame_duration:
+            self.timer -= self.frame_duration
             self.current_frame += 1
             if self.current_frame >= len(self.frames):
                 if self.loop:
@@ -57,301 +41,278 @@ class Animation:
                 else:
                     self.current_frame = len(self.frames) - 1
                     self.finished = True
+                    break
 
     def get_current_frame(self):
-        """获取当前帧"""
         return self.frames[self.current_frame]
 
     def reset(self):
-        """重置动画状态"""
         self.current_frame = 0
-        self.timer = 0
+        self.timer = 0.0
         self.finished = False
 
-class ResourceManager:
-    """资源管理器类,用于统一管理游戏资源"""
-    
-    def __init__(self):
-        self.images = {}  # 存储图片资源
-        self.sounds = {}  # 存储音效资源
-        self.music = {}   # 存储音乐资源
-        self.fonts = {}   # 存储字体资源
-        self.animations = {}  # 存储动画资源
-        
-        # 资源根目录，使用规范化的路径
-        current_file = os.path.abspath(__file__)
-        src_dir = os.path.dirname(os.path.dirname(os.path.dirname(current_file)))
-        self.resource_dir = os.path.normpath(os.path.join(src_dir, "assets"))
-        
-    def load_image(self, name: str, file_path: str) -> pygame.Surface:
-        """加载图片资源
-        
-        Args:
-            name: 资源名称
-            file_path: 相对于assets目录的文件路径
-            
-        Returns:
-            pygame.Surface: 加载的图片surface
-        """
-        if name in self.images:
-            return self.images[name]
-            
-        # 规范化路径，确保在所有操作系统上都能正确工作
-        full_path = os.path.normpath(os.path.join(self.resource_dir, file_path))
-        try:
-            image = pygame.image.load(full_path).convert_alpha()
-            self.images[name] = image
-            return image
-        except pygame.error as e:
-            print(f"无法加载图片 {full_path}: {e}")
-            # 返回一个1x1的紫色surface作为错误提示
-            surface = pygame.Surface((1, 1))
-            surface.fill((255, 0, 255))
-            return surface
-            
-    def load_sound(self, name: str, file_path: str) -> pygame.mixer.Sound:
-        """加载音效资源
-        
-        Args:
-            name: 资源名称
-            file_path: 相对于assets目录的文件路径
-            
-        Returns:
-            pygame.mixer.Sound: 加载的音效对象
-        """
 
-        return None
-    
+class ResourceManager:
+    """资源管理器（全局单例）。
+
+    缓存规则：
+      - 图片/精灵表 按「绝对路径」缓存（旧版本按 name 缓存，导致不同角色串图）
+      - 动画帧列表按「路径 + 帧尺寸 + 数量 + 起始行列」缓存，动画状态不共享
+      - 缺失资源不抛异常，记进 self.missing，启动时可统一打印
+    """
+
+    def __init__(self):
+        self.images = {}
+        self.sheets = {}
+        self.sounds = {}
+        self.music = {}
+        self.fonts = {}
+        self._frames_cache = {}
+        self.missing = set()
+        self.audio_enabled = False
+        self.music_volume = 0.5
+        self.sfx_volume = 0.7
+
+        current_file = os.path.abspath(__file__)
+        # src/modules/resource_manager.py -> 项目根
+        root = os.path.dirname(os.path.dirname(os.path.dirname(current_file)))
+        self.resource_dir = os.path.normpath(os.path.join(root, "assets"))
+
+    # ---------------- 路径 ----------------
+
+    def _resolve(self, file_path):
+        p = os.path.normpath(os.path.join(self.resource_dir, file_path))
+        return p
+
+    # ---------------- 图片 ----------------
+
+    def load_image(self, name, file_path=None):
+        """兼容旧签名：load_image('coin', 'images/items/coin.png')。"""
+        rel = file_path if file_path is not None else name
+        full = self._resolve(rel)
+        if full in self.images:
+            return self.images[full]
+        try:
+            image = pygame.image.load(full).convert_alpha()
+        except Exception as e:
+            self.missing.add(rel)
+            print(f"[资源缺失] {rel}: {e}")
+            image = self._placeholder()
+        self.images[full] = image
+        return image
+
+    def _placeholder(self):
+        surf = pygame.Surface((32, 32), pygame.SRCALPHA)
+        surf.fill((0, 0, 0, 0))
+        pygame.draw.rect(surf, (255, 0, 255), (0, 0, 32, 32), 1)
+        pygame.draw.line(surf, (255, 0, 255), (0, 0), (31, 31))
+        pygame.draw.line(surf, (255, 0, 255), (31, 0), (0, 31))
+        return surf
+
+    def has_image(self, rel):
+        return self._resolve(rel) in self.images
+
+    # ---------------- 音频 ----------------
+
+    def init_audio(self):
+        if self.audio_enabled:
+            return
+        try:
+            pygame.mixer.init()
+            self.audio_enabled = True
+        except pygame.error as e:
+            print(f"[音频] 初始化失败，静音运行: {e}")
+            self.audio_enabled = False
+            return
+        for key, rel, vol in [
+            ("hit", "sounds/hit.wav", 0.55),
+            ("enemy_hit", "sounds/enemy_hit.wav", 0.45),
+            ("enemy_death", "sounds/enemy_death.wav", 0.6),
+            ("player_hurt", "sounds/player_hurt.wav", 0.8),
+            ("player_death", "sounds/player_death.wav", 0.9),
+            ("level_up", "sounds/level_up.wav", 0.8),
+            ("collect_exp", "sounds/collect_exp.wav", 0.35),
+            ("collect_coin", "sounds/collect_coin.wav", 0.5),
+            ("heal", "sounds/heal.wav", 0.6),
+            ("upgrade", "sounds/upgrade.wav", 0.7),
+            ("menu_move", "sounds/menu_move.wav", 0.4),
+            ("menu_select", "sounds/menu_select.wav", 0.6),
+            ("knife_throw", "sounds/knife_throw.wav", 0.35),
+            ("fireball_cast", "sounds/fireball_cast.wav", 0.5),
+            ("fireball_explode", "sounds/fireball_explode.wav", 0.6),
+            ("frost_nova_cast", "sounds/frost_nova_cast.wav", 0.5),
+            ("frost_nova_explode", "sounds/frost_nova_explode.wav", 0.6),
+        ]:
+            snd = self.load_sound(key, rel)
+            if snd:
+                snd.set_volume(vol)
+        self.load_music("background", "music/background.ogg")
+        pygame.mixer.music.set_volume(self.music_volume)
+
+    def load_sound(self, name, file_path):
+        if not self.audio_enabled:
+            return None
         if name in self.sounds:
             return self.sounds[name]
-            
-        # 规范化路径，确保在所有操作系统上都能正确工作
-        full_path = os.path.normpath(os.path.join(self.resource_dir, file_path))
+        full = self._resolve(file_path)
         try:
-            sound = pygame.mixer.Sound(full_path)
-            self.sounds[name] = sound
-            return sound
-        except pygame.error as e:
-            print(f"无法加载音效 {full_path}: {e}")
+            sound = pygame.mixer.Sound(full)
+        except Exception:
+            # 缺音效是常态，不刷屏
+            self.sounds[name] = None
             return None
-            
-    def load_music(self, name: str, file_path: str) -> str:
-        """加载音乐资源
-        
-        Args:
-            name: 资源名称
-            file_path: 相对于assets目录的文件路径
-            
-        Returns:
-            str: 音乐文件的完整路径
-        """
+        self.sounds[name] = sound
+        return sound
 
-        return None
-        if name in self.music:
-            return self.music[name]
-            
-        # 规范化路径，确保在所有操作系统上都能正确工作
-        full_path = os.path.normpath(os.path.join(self.resource_dir, file_path))
-        if os.path.exists(full_path):
-            self.music[name] = full_path
-            return full_path
-        else:
-            print(f"无法找到音乐文件 {full_path}")
+    def load_music(self, name, file_path):
+        if not self.audio_enabled:
             return None
-            
-    def get_image(self, name: str) -> pygame.Surface:
-        """获取已加载的图片资源
-        
-        Args:
-            name: 资源名称
-            
-        Returns:
-            pygame.Surface: 图片surface,如果不存在返回错误提示图片
-        """
+        full = self._resolve(file_path)
+        if not os.path.exists(full):
+            return None
+        self.music[name] = full
+        return full
 
-        return None
-        if name not in self.images:
-            print(f"图片资源 {name} 未加载")
-            surface = pygame.Surface((1, 1))
-            surface.fill((255, 0, 255))
-            return surface
-        return self.images[name]
-        
-    def get_sound(self, name: str) -> pygame.mixer.Sound:
-        """获取已加载的音效资源
-        
-        Args:
-            name: 资源名称
-            
-        Returns:
-            pygame.mixer.Sound: 音效对象,如果不存在返回None
-        """
-        return None
-        if name not in self.sounds:
-            print(f"音效资源 {name} 未加载")
-            return None
-        return self.sounds[name]
-        
-    def get_music(self, name: str) -> str:
-        """获取已加载的音乐资源路径
-        
-        Args:
-            name: 资源名称
-            
-        Returns:
-            str: 音乐文件路径,如果不存在返回None
-        """
-        return None
-        if name not in self.music:
-            print(f"音乐资源 {name} 未加载")
-            return None
-        return self.music[name]
-        
-    def play_sound(self, name: str):
-        """播放音效
-        
-        Args:
-            name: 音效资源名称
-        """
-        return None
-        sound = self.get_sound(name)
-        if sound:
-            sound.play()
-            
-    def play_music(self, name: str, loops: int = -1):
-        """播放音乐
-        
-        Args:
-            name: 音乐资源名称
-            loops: 循环次数,-1表示无限循环
-        """
-        return None
-        music_path = self.get_music(name)
-        if music_path:
-            pygame.mixer.music.load(music_path)
-            pygame.mixer.music.play(loops)
-            
+    def get_sound(self, name):
+        return self.sounds.get(name)
+
+    def get_music(self, name):
+        return self.music.get(name)
+
+    def play_sound(self, name):
+        if not self.audio_enabled:
+            return
+        snd = self.sounds.get(name)
+        if snd:
+            snd.play()
+
+    def play_music(self, name, loops=-1):
+        if not self.audio_enabled:
+            return
+        path = self.music.get(name)
+        if path:
+            try:
+                pygame.mixer.music.load(path)
+                pygame.mixer.music.play(loops)
+            except pygame.error:
+                pass
+
     def stop_music(self):
-        """停止当前播放的音乐"""
-        pygame.mixer.music.stop()
-        
-    def pause_music(self):
-        """暂停当前播放的音乐"""
-        pygame.mixer.music.pause()
-        
-    def unpause_music(self):
-        """恢复播放暂停的音乐"""
-        pygame.mixer.music.unpause()
-        
-    def set_music_volume(self, volume: float):
-        """设置音乐音量
-        
-        Args:
-            volume: 音量值(0.0 - 1.0)
-        """
-        pygame.mixer.music.set_volume(volume)
-        
-    def set_sound_volume(self, name: str, volume: float):
-        """设置指定音效的音量
-        
-        Args:
-            name: 音效资源名称
-            volume: 音量值(0.0 - 1.0)
-        """
-        sound = self.get_sound(name)
-        if sound:
-            sound.set_volume(volume)
-            
-    def load_spritesheet(self, name: str, file_path: str) -> SpriteSheet:
-        """加载精灵表
-        
-        Args:
-            name: 资源名称
-            file_path: 相对于assets目录的文件路径
-            
-        Returns:
-            SpriteSheet: 精灵表对象
-        """
-        image = self.load_image(name, file_path)
-        return SpriteSheet(image)
+        if self.audio_enabled:
+            pygame.mixer.music.stop()
 
-    def create_animation(self, name: str, spritesheet: SpriteSheet, 
-                        frame_width: int, frame_height: int, 
-                        frame_count: int, row: int = 0,
-                        col: int = 0,
-                        frame_duration: float = 0.1, loop: bool = True) -> Animation:
-        """从精灵表创建动画
-        
-        Args:
-            name: 动画名称
-            spritesheet: 精灵表对象
-            frame_width: 每帧宽度
-            frame_height: 每帧高度
-            frame_count: 帧数量
-            row: 精灵表中的行号(从0开始)
-            col: 精灵表中的起始列号(从0开始)
-            frame_duration: 每帧持续时间
-            loop: 是否循环播放
-            
-        Returns:
-            Animation: 动画对象
-        """
+    def pause_music(self):
+        if self.audio_enabled:
+            pygame.mixer.music.pause()
+
+    def unpause_music(self):
+        if self.audio_enabled:
+            pygame.mixer.music.unpause()
+
+    def set_music_volume(self, volume):
+        self.music_volume = volume
+        if self.audio_enabled:
+            pygame.mixer.music.set_volume(volume)
+
+    def set_sound_volume(self, name, volume):
+        snd = self.sounds.get(name)
+        if snd:
+            snd.set_volume(volume)
+
+    # ---------------- 精灵表 / 动画 ----------------
+
+    def load_spritesheet(self, name, file_path=None):
+        rel = file_path if file_path is not None else name
+        full = self._resolve(rel)
+        if full in self.sheets:
+            return self.sheets[full]
+        sheet = SpriteSheet(self.load_image(rel), full)
+        self.sheets[full] = sheet
+        return sheet
+
+    def slice_frames(self, rel, frame_width, frame_height, frame_count,
+                     row=0, col=0, spacing=0):
+        """切帧（带缓存）。返回的是共享的 Surface 列表，只读使用。"""
+        key = (rel, frame_width, frame_height, frame_count, row, col, spacing)
+        if key in self._frames_cache:
+            return self._frames_cache[key]
+        sheet = self.load_spritesheet(rel)
         frames = []
         for i in range(frame_count):
-            frame = spritesheet.get_sprite((col + i) * frame_width, row * frame_height, 
-                                         frame_width, frame_height)
-            frames.append(frame)
-        
-        animation = Animation(frames, frame_duration, loop)
-        self.animations[name] = animation
-        return animation
+            x = (col + i) * (frame_width + spacing)
+            y = row * (frame_height + spacing)
+            frames.append(sheet.get_sprite(x, y, frame_width, frame_height))
+        self._frames_cache[key] = frames
+        return frames
 
-    def get_animation(self, name: str) -> Animation:
-        """获取已加载的动画
-        
-        Args:
-            name: 动画名称
-            
-        Returns:
-            Animation: 动画对象
+    def create_animation(self, name, spritesheet=None, frame_width=32, frame_height=32,
+                         frame_count=1, row=0, col=0, frame_duration=0.1, loop=True,
+                         file_path=None, spacing=0):
+        """两种用法都支持：
+
+        - 新：create_animation('x', file_path='a/b.png', frame_width=32, ...)
+        - 旧：create_animation('x', sheet, 32, 32, 3, ...)
         """
-        if name not in self.animations:
-            print(f"动画 {name} 未加载")
-            return None
-        return self.animations[name]
-            
+        rel = file_path
+        if rel is None and spritesheet is not None:
+            rel = getattr(spritesheet, "path", None)
+        if rel is None:
+            raise ValueError(f"create_animation({name}) 缺少 file_path")
+
+        # path 是绝对路径时转成相对 resource_dir
+        if os.path.isabs(rel):
+            rel = os.path.relpath(rel, self.resource_dir)
+
+        frames = self.slice_frames(rel, frame_width, frame_height, frame_count,
+                                   row=row, col=col, spacing=spacing)
+        return Animation(frames, frame_duration, loop)
+
+    def load_animation_set(self, spec, default_fps=20.0):
+        """按配置批量建动画。
+
+        spec: {'idle': {'file': 'x.png', 'frame': [44, 30], 'count': 10, 'fps': 20}}
+        count 省略时按图片宽度自动推算（推荐，避免帧数写错）。
+        """
+        result = {}
+        for anim_name, info in spec.items():
+            fw, fh = info.get("frame", (32, 32))
+            fps = info.get("fps", default_fps)
+            count = info.get("count")
+            if count is None:
+                img = self.load_image(info["file"])
+                count = max(1, img.get_width() // fw)
+            result[anim_name] = self.create_animation(
+                f"{anim_name}",
+                file_path=info["file"],
+                frame_width=fw,
+                frame_height=fh,
+                frame_count=count,
+                row=info.get("row", 0),
+                col=info.get("col", 0),
+                frame_duration=1.0 / fps,
+                loop=info.get("loop", True),
+            )
+        return result
+
+    def get_animation(self, name):
+        return None
+
     def clear(self):
-        """清除所有已加载的资源"""
         self.images.clear()
+        self.sheets.clear()
         self.sounds.clear()
         self.music.clear()
         self.fonts.clear()
-        self.animations.clear()
+        self._frames_cache.clear()
+        self.missing.clear()
 
-    def _init_resources(self):
-        """初始化游戏所需的资源"""
-        # 加载背景音乐
-        self.load_music("background", "music/background.mp3")
-        
-        # 加载音效
-        self.load_sound("hit", "sounds/hit.wav")
-        self.load_sound("enemy_death", "sounds/enemy_death.wav")
-        self.load_sound("player_hurt", "sounds/player_hurt.wav")
-        self.load_sound("player_death", "sounds/player_hurt.wav")  # 使用player_hurt音效作为临时替代
-        self.load_sound("level_up", "sounds/level_up.wav")
-        self.load_sound("collect_exp", "sounds/collect_exp.wav")
-        self.load_sound("collect_coin", "sounds/collect_coin.wav")
-        self.load_sound("heal", "sounds/heal.wav")
-        self.load_sound("upgrade", "sounds/upgrade.wav")
-        self.load_sound("menu_move", "sounds/menu_move.wav")
-        self.load_sound("menu_select", "sounds/menu_select.wav")
-        
-        # 设置音量
-        self.set_music_volume(0.5)  # 背景音乐音量
-        for sound_name in ["hit", "enemy_death", "player_hurt", "level_up", 
-                          "collect_exp", "collect_coin", "heal", "upgrade",
-                          "menu_move", "menu_select"]:
-            self.set_sound_volume(sound_name, 0.7)  # 音效音量
+    def report_missing(self):
+        if not self.missing:
+            return
+        print("\n[资源自检] 以下文件缺失，相关动画会显示成占位方块：")
+        for rel in sorted(self.missing):
+            print("  -", rel)
+        print()
 
-# 创建全局资源管理器实例
-resource_manager = ResourceManager() 
+
+resource_manager = ResourceManager()

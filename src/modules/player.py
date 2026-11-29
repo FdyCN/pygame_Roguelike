@@ -1,12 +1,10 @@
 import pygame
 import math
 from .resource_manager import resource_manager
-from .weapons.types.knife import Knife
-from .weapons.types.fireball import Fireball
-from .weapons.types.frost_nova import FrostNova
+from .effects import fx
 from .upgrade_system import UpgradeType, WeaponUpgradeLevel, PassiveUpgradeLevel
 from .hero_config import get_hero_config
-from .utils import create_outlined_sprite
+from .utils import create_outlined_sprite, get_shadow
 from .components.components import (
     MovementComponent,
     AnimationComponent,
@@ -72,13 +70,8 @@ class Player(pygame.sprite.Sprite):
         # 设置受伤回调
         self.health_component.on_damaged = self._on_damaged
         
-        # 4. 武器管理器
+        # 4. 武器管理器（武器类型统一由 weapon_utils 工厂注册，这里不再重复登记）
         self.weapon_manager = WeaponManager(self)
-        self.weapon_manager.available_weapons = {
-            'knife': Knife,
-            'fireball': Fireball,
-            'frost_nova': FrostNova
-        }
         
         # 5. 被动技能管理器
         self.passive_manager = PassiveManager(self)
@@ -94,8 +87,8 @@ class Player(pygame.sprite.Sprite):
         
     def _on_damaged(self, amount):
         """受伤回调"""
-        # 设置动画为受伤状态
         self.animation.set_animation('hurt')
+        resource_manager.play_sound("player_hurt")
         
     def _update_stats(self):
         """更新玩家属性"""
@@ -230,6 +223,9 @@ class Player(pygame.sprite.Sprite):
         
     def render(self, screen):
         """渲染玩家"""
+        shadow = get_shadow(26, 8)
+        screen.blit(shadow, (self.rect.centerx - shadow.get_width() // 2,
+                             self.rect.bottom - 10))
         if not self.health_component.invincible or self.animation.visible:
             if self.show_outline:
                 # 创建带轮廓的图像
@@ -254,11 +250,18 @@ class Player(pygame.sprite.Sprite):
                 
     def take_damage(self, amount):
         """受到伤害"""
-        return self.health_component.take_damage(amount)
+        actual = amount * (1 - self.health_component.defense)
+        took = self.health_component.take_damage(amount)
+        if took:
+            fx.player_hit(self, actual)
+        return took
         
     def heal(self, amount):
         """治疗生命值"""
-        return self.health_component.heal(amount)
+        healed = self.health_component.heal(amount)
+        if healed:
+            fx.player_healed(self, healed)
+        return healed
         
     def apply_weapon_upgrade(self, weapon_type, level, effects):
         """应用武器升级"""

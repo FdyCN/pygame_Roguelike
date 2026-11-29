@@ -1,372 +1,312 @@
 import pygame
+
+from ..hero_config import get_hero_list
+from ..maps_config import get_map_list
 from ..resource_manager import resource_manager
-from ..utils import FontManager
+from ..utils import PALETTE, draw_panel, render_text
+from .main_menu import tiled_background
+
 
 class MapHeroSelectMenu:
-    """地图和英雄选择菜单"""
-    
+    """选地图 + 选英雄。这张界面完全是「数据驱动」的：
+    地图来自 maps_config，英雄来自 hero_config，缩略图/立绘都从真实素材取。
+    """
+
     def __init__(self, screen, on_start_game=None, on_back=None):
-        """初始化地图和英雄选择菜单
-        
-        Args:
-            screen: 游戏屏幕
-            on_start_game: 开始游戏回调函数，接收地图ID和英雄ID作为参数
-            on_back: 返回按钮回调函数
-        """
         self.screen = screen
         self.on_start_game = on_start_game
         self.on_back = on_back
-        
-        # 菜单状态
         self.active = False
-        self.selected_map = None  # 选中的地图ID
-        self.selected_hero = None  # 选中的英雄ID
-        
-        # 界面参数
-        self.width = screen.get_width()
-        self.height = screen.get_height()
-        
-        # 使用FontManager加载字体
-        self.title_font = FontManager.get_font(50)
-        self.font = FontManager.get_font(32)
-        self.small_font = FontManager.get_font(24)
-        
-        # 颜色设置 - 与主菜单保持一致
-        self.title_color = (255, 255, 255)
-        self.text_color = (200, 200, 200)
-        self.hover_color = (255, 255, 0)
-        self.selected_color = (80, 80, 80)
-        self.bg_color = (30, 30, 30)
-        self.border_color = (100, 100, 100)
-        
-        # 计算布局参数
-        self._calculate_layout()
-        
-        # 加载可用地图和英雄
-        self._load_maps_and_heroes()
-        
-        # 准备按钮
-        self._prepare_buttons()
-        
-        # 加载背景图片（如果有的话）
+
+        self.maps = get_map_list()
+        self.heroes = get_hero_list()
+        self.selected_map = self.maps[0]["id"] if self.maps else None
+        self.selected_hero = self.heroes[0]["id"] if self.heroes else None
+
+        # 点击 = 锁定该项；锁定后鼠标划过不会改动选择，再点一次解锁
+        self.pinned = {"map": False, "hero": False}
+        self.map_rects = []
+        self.hero_rects = []
+        self.hover_start = False
+        self.hover_back = False
+        self._preview_cache = {}
+
+        w, h = screen.get_size()
+        self.start_btn = pygame.Rect(w // 2 - 210, h - 92, 200, 54)
+        self.back_btn = pygame.Rect(w // 2 + 10, h - 92, 200, 54)
+
+    # ---------------- 素材 ----------------
+
+    def _map_preview(self, map_info, size):
+        key = (map_info["id"], size)
+        if key in self._preview_cache:
+            return self._preview_cache[key]
         try:
-            self.background = resource_manager.load_image('menu_background', 'images/menu/background.png')
-            self.background = pygame.transform.scale(self.background, (screen.get_width(), screen.get_height()))
-        except:
-            self.background = None
-        
-    def _calculate_layout(self):
-        """计算界面布局参数"""
-        # 地图选择区域
-        self.map_section_y = 120
-        self.map_section_height = 200
-        self.map_icon_size = 150
-        self.map_icon_margin = 20
-        
-        # 英雄选择区域
-        self.hero_section_y = self.map_section_y + self.map_section_height + 50
-        self.hero_section_height = 150
-        self.hero_icon_size = 100
-        self.hero_icon_margin = 20
-        
-        # 按钮区域
-        self.button_section_y = self.hero_section_y + self.hero_section_height + 50
-        self.button_width = 200
-        self.button_height = 50
-        self.button_margin = 30
-        
-    def _load_maps_and_heroes(self):
-        """加载可用的地图和英雄数据"""
-        # 这里可以从配置文件、资源管理器等获取数据
-        # 暂时使用硬编码示例数据
-        
-        self.maps = [
-            {"id": "simple_map", "name": "森林", "unlocked": True},
-            {"id": "desert_map", "name": "沙漠", "unlocked": False},
-            {"id": "cave_map", "name": "洞穴", "unlocked": False},
-        ]
-        
-        self.heroes = [
-            {"id": "ninja_frog", "name": "忍者蛙", "unlocked": True},
-            {"id": "knight", "name": "骑士", "unlocked": False},
-            {"id": "warrior", "name": "战士", "unlocked": False},
-            {"id": "mage", "name": "法师", "unlocked": False},
-            {"id": "archer", "name": "弓箭手", "unlocked": False},
-        ]
-        
-        # 加载图像
-        self._load_images()
-        
-    def _load_images(self):
-        """加载地图和英雄的图像"""
-        # 加载地图图像
-        self.map_images = {}
-        for map_data in self.maps:
-            try:
-                # 尝试加载地图图像
-                map_id = map_data["id"]
-                if map_data["unlocked"]:
-                    # 这里应该从资源管理器加载实际图像
-                    # 暂时使用临时创建的表面
-                    image = pygame.Surface((self.map_icon_size, self.map_icon_size))
-                    image.fill((100, 180, 100))  # 绿色代表森林
-                    if map_id == "desert_map":
-                        image.fill((220, 180, 100))  # 黄色代表沙漠
-                    elif map_id == "cave_map":
-                        image.fill((100, 100, 150))  # 蓝灰色代表洞穴
-                    
-                    # 在图像上绘制地图名称
-                    name_text = self.small_font.render(map_data["name"], True, (255, 255, 255))
-                    image.blit(name_text, (10, 10))
-                else:
-                    # 未解锁的地图使用灰色问号图像
-                    image = pygame.Surface((self.map_icon_size, self.map_icon_size))
-                    image.fill((100, 100, 100))  # 灰色背景
-                    # 绘制问号
-                    question_mark = self.font.render("?", True, (255, 255, 255))
-                    image.blit(question_mark, (self.map_icon_size//2 - question_mark.get_width()//2, 
-                                              self.map_icon_size//2 - question_mark.get_height()//2))
-                
-                self.map_images[map_id] = image
-            except Exception as e:
-                print(f"加载地图图像失败: {e}")
-                # 使用默认图像
-                image = pygame.Surface((self.map_icon_size, self.map_icon_size))
-                image.fill((255, 0, 0))  # 红色表示错误
-                self.map_images[map_data["id"]] = image
-        
-        # 加载英雄图像
-        self.hero_images = {}
-        for hero_data in self.heroes:
-            try:
-                # 尝试加载英雄图像
-                hero_id = hero_data["id"]
-                if hero_data["unlocked"]:
-                    # 这里应该从资源管理器加载实际图像
-                    # 暂时使用临时创建的表面
-                    image = pygame.Surface((self.hero_icon_size, self.hero_icon_size), pygame.SRCALPHA)
-                    pygame.draw.circle(image, (100, 180, 100), 
-                                      (self.hero_icon_size//2, self.hero_icon_size//2), 
-                                      self.hero_icon_size//2)
-                    
-                    # 在图像上绘制英雄名称
-                    name_text = self.small_font.render(hero_data["name"], True, (255, 255, 255))
-                    image.blit(name_text, (self.hero_icon_size//2 - name_text.get_width()//2, 
-                                          self.hero_icon_size//2 - name_text.get_height()//2))
-                else:
-                    # 未解锁的英雄使用灰色问号图像
-                    image = pygame.Surface((self.hero_icon_size, self.hero_icon_size), pygame.SRCALPHA)
-                    pygame.draw.circle(image, (100, 100, 100), 
-                                      (self.hero_icon_size//2, self.hero_icon_size//2), 
-                                      self.hero_icon_size//2)
-                    # 绘制问号
-                    question_mark = self.font.render("?", True, (255, 255, 255))
-                    image.blit(question_mark, (self.hero_icon_size//2 - question_mark.get_width()//2, 
-                                              self.hero_icon_size//2 - question_mark.get_height()//2))
-                
-                self.hero_images[hero_id] = image
-            except Exception as e:
-                print(f"加载英雄图像失败: {e}")
-                # 使用默认图像
-                image = pygame.Surface((self.hero_icon_size, self.hero_icon_size))
-                image.fill((255, 0, 0))  # 红色表示错误
-                self.hero_images[hero_data["id"]] = image
-                
-    def _prepare_buttons(self):
-        """准备按钮"""
-        # 开始游戏按钮
-        self.start_button = {
-            "rect": pygame.Rect(
-                self.width//2 - self.button_width - self.button_margin//2,
-                self.button_section_y,
-                self.button_width,
-                self.button_height
-            ),
-            "text": "开始游戏",
-            "enabled": False,
-            "hovered": False
-        }
-        
-        # 返回按钮
-        self.back_button = {
-            "rect": pygame.Rect(
-                self.width//2 + self.button_margin//2,
-                self.button_section_y,
-                self.button_width,
-                self.button_height
-            ),
-            "text": "返回",
-            "enabled": True,
-            "hovered": False
-        }
-        
+            img = resource_manager.load_image(map_info["preview"])
+            img = pygame.transform.scale(img, size)
+        except Exception:
+            img = pygame.Surface(size)
+            img.fill(map_info.get("accent", (60, 60, 60)))
+        self._preview_cache[key] = img
+        return img
+
+    def _hero_portrait(self, hero, size):
+        key = (hero["id"], size)
+        if key in self._preview_cache:
+            return self._preview_cache[key]
+        surf = pygame.Surface(size, pygame.SRCALPHA)
+        try:
+            cfg_dir = hero["sprite_dir"]
+            path = f"packs/pixel_adventure/Main Characters/{cfg_dir}/Idle (32x32).png"
+            img = resource_manager.load_image(path)
+            frame = img.subsurface((0, 0, 32, 32))
+            frame = pygame.transform.scale(frame, (size[0] - 8, size[1] - 8))
+            surf.blit(frame, (4, 4))
+        except Exception:
+            pygame.draw.circle(surf, PALETTE["line"], (size[0] // 2, size[1] // 2), size[0] // 2)
+        self._preview_cache[key] = surf
+        return surf
+
+    # ---------------- 输入 ----------------
+
     def show(self):
-        """显示菜单"""
         self.active = True
-        resource_manager.play_sound("menu_show")
-        
+        resource_manager.play_sound("menu_select")
+
     def hide(self):
-        """隐藏菜单"""
         self.active = False
-        
+
     def handle_event(self, event):
-        """处理事件
-        
-        Args:
-            event: pygame事件
-            
-        Returns:
-            str: 事件处理结果，如"back"、"start_game"等
-        """
         if not self.active:
             return None
-            
-        # 更新按钮悬停状态
-        mouse_pos = pygame.mouse.get_pos()
-        old_start_hover = self.start_button["hovered"]
-        old_back_hover = self.back_button["hovered"]
-        
-        self.start_button["hovered"] = self.start_button["rect"].collidepoint(mouse_pos) and self.start_button["enabled"]
-        self.back_button["hovered"] = self.back_button["rect"].collidepoint(mouse_pos)
-        
-        # 如果悬停状态改变，播放移动音效
-        if (old_start_hover != self.start_button["hovered"] and self.start_button["hovered"]) or \
-           (old_back_hover != self.back_button["hovered"] and self.back_button["hovered"]):
-            resource_manager.play_sound("menu_move")
-            
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:  # 鼠标左键点击
-            # 检查是否点击了地图
-            for i, map_data in enumerate(self.maps):
-                map_id = map_data["id"]
-                x = (self.width - (len(self.maps) * (self.map_icon_size + self.map_icon_margin) - self.map_icon_margin)) // 2 + i * (self.map_icon_size + self.map_icon_margin)
-                y = self.map_section_y
-                
-                map_rect = pygame.Rect(x, y, self.map_icon_size, self.map_icon_size)
-                if map_rect.collidepoint(mouse_pos) and map_data["unlocked"]:
-                    self.selected_map = map_id
-                    # 检查是否可以启用开始按钮
-                    self.start_button["enabled"] = self.selected_map is not None and self.selected_hero is not None
-                    resource_manager.play_sound("menu_select")
+
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_LEFT, pygame.K_a) and not self.pinned["map"]:
+                self._step("map", -1)
+            elif event.key in (pygame.K_RIGHT, pygame.K_d) and not self.pinned["map"]:
+                self._step("map", 1)
+            elif event.key in (pygame.K_UP, pygame.K_w) and not self.pinned["hero"]:
+                self._step("hero", -1)
+            elif event.key in (pygame.K_DOWN, pygame.K_s) and not self.pinned["hero"]:
+                self._step("hero", 1)
+            elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                resource_manager.play_sound("menu_select")
+                if self.on_start_game:
+                    self.on_start_game(self.selected_map, self.selected_hero)
+            elif event.key == pygame.K_ESCAPE:
+                if self.on_back:
+                    self.on_back()
+            return None
+
+        if event.type == pygame.MOUSEMOTION:
+            self.hover_start = self.start_btn.collidepoint(event.pos)
+            self.hover_back = self.back_btn.collidepoint(event.pos)
+            # 锁定的那一栏不吃 hover，避免鼠标一飘就改了选择
+            if not self.pinned["map"]:
+                for mid, rect in self.map_rects:
+                    if rect.collidepoint(event.pos) and self.selected_map != mid:
+                        self.selected_map = mid
+                        resource_manager.play_sound("menu_move")
+            if not self.pinned["hero"]:
+                for hid, rect in self.hero_rects:
+                    if rect.collidepoint(event.pos) and self.selected_hero != hid:
+                        self.selected_hero = hid
+                        resource_manager.play_sound("menu_move")
+            return None
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for mid, rect in self.map_rects:
+                if rect.collidepoint(event.pos):
+                    self._click("map", mid)
                     return "map_selected"
-            
-            # 检查是否点击了英雄
-            for i, hero_data in enumerate(self.heroes):
-                hero_id = hero_data["id"]
-                x = (self.width - (len(self.heroes) * (self.hero_icon_size + self.hero_icon_margin) - self.hero_icon_margin)) // 2 + i * (self.hero_icon_size + self.hero_icon_margin)
-                y = self.hero_section_y
-                
-                hero_rect = pygame.Rect(x, y, self.hero_icon_size, self.hero_icon_size)
-                if hero_rect.collidepoint(mouse_pos) and hero_data["unlocked"]:
-                    self.selected_hero = hero_id
-                    # 检查是否可以启用开始按钮
-                    self.start_button["enabled"] = self.selected_map is not None and self.selected_hero is not None
-                    resource_manager.play_sound("menu_select")
+            for hid, rect in self.hero_rects:
+                if rect.collidepoint(event.pos):
+                    self._click("hero", hid)
                     return "hero_selected"
-            
-            # 检查是否点击了按钮
-            if self.start_button["rect"].collidepoint(mouse_pos) and self.start_button["enabled"]:
+            if self.start_btn.collidepoint(event.pos):
                 resource_manager.play_sound("menu_select")
                 if self.on_start_game:
                     self.on_start_game(self.selected_map, self.selected_hero)
                 return "start_game"
-                
-            if self.back_button["rect"].collidepoint(mouse_pos):
+            if self.back_btn.collidepoint(event.pos):
                 resource_manager.play_sound("menu_select")
                 if self.on_back:
                     self.on_back()
                 return "back"
-                
         return None
-        
+
+    def _step(self, kind, delta):
+        if kind == "map":
+            ids = [m["id"] for m in self.maps]
+            idx = ids.index(self.selected_map)
+            self.selected_map = ids[(idx + delta) % len(ids)]
+        else:
+            ids = [h["id"] for h in self.heroes]
+            idx = ids.index(self.selected_hero)
+            self.selected_hero = ids[(idx + delta) % len(ids)]
+        resource_manager.play_sound("menu_move")
+
+    def _click(self, kind, item_id):
+        """点一下：选中并锁定；点已锁定的那一项：解锁。"""
+        if kind == "map":
+            if self.pinned["map"] and self.selected_map == item_id:
+                self.pinned["map"] = False
+                resource_manager.play_sound("menu_select")
+                return
+            self.selected_map = item_id
+            self.pinned["map"] = True
+        else:
+            if self.pinned["hero"] and self.selected_hero == item_id:
+                self.pinned["hero"] = False
+                resource_manager.play_sound("menu_select")
+                return
+            self.selected_hero = item_id
+            self.pinned["hero"] = True
+        resource_manager.play_sound("menu_select")
+
+    # ---------------- 渲染 ----------------
+
     def render(self):
-        """渲染菜单"""
         if not self.active:
             return
-            
-        # 绘制背景
-        if self.background:
-            self.screen.blit(self.background, (0, 0))
-        else:
-            # 如果没有背景图片，填充纯色背景
-            self.screen.fill(self.bg_color)
-        
-        # 创建半透明背景
-        overlay = pygame.Surface((self.screen.get_width(), self.screen.get_height()))
-        overlay.fill(self.bg_color)
-        overlay.set_alpha(200)  # 设置透明度
-        self.screen.blit(overlay, (0, 0))
-        
-        # 绘制标题
-        title_text = self.title_font.render("选择地图和英雄", True, self.title_color)
-        self.screen.blit(title_text, (self.width//2 - title_text.get_width()//2, 30))
-        
-        # 绘制地图选择区域
-        map_text = self.font.render("选择地图", True, self.text_color)
-        self.screen.blit(map_text, (50, self.map_section_y - 40))
-        
-        # 绘制地图图像
-        for i, map_data in enumerate(self.maps):
-            map_id = map_data["id"]
-            x = (self.width - (len(self.maps) * (self.map_icon_size + self.map_icon_margin) - self.map_icon_margin)) // 2 + i * (self.map_icon_size + self.map_icon_margin)
-            y = self.map_section_y
-            
-            # 绘制地图图像
-            self.screen.blit(self.map_images[map_id], (x, y))
-            
-            # 如果是选中的地图，绘制高亮边框
-            if map_id == self.selected_map:
-                pygame.draw.rect(self.screen, self.hover_color, 
-                                 pygame.Rect(x-2, y-2, self.map_icon_size+4, self.map_icon_size+4), 3)
-        
-        # 绘制英雄选择区域
-        hero_text = self.font.render("选择英雄", True, self.text_color)
-        self.screen.blit(hero_text, (50, self.hero_section_y - 40))
-        
-        # 绘制英雄图像
-        for i, hero_data in enumerate(self.heroes):
-            hero_id = hero_data["id"]
-            x = (self.width - (len(self.heroes) * (self.hero_icon_size + self.hero_icon_margin) - self.hero_icon_margin)) // 2 + i * (self.hero_icon_size + self.hero_icon_margin)
-            y = self.hero_section_y
-            
-            # 绘制英雄图像
-            self.screen.blit(self.hero_images[hero_id], (x, y))
-            
-            # 如果是选中的英雄，绘制高亮边框
-            if hero_id == self.selected_hero:
-                pygame.draw.rect(self.screen, self.hover_color, 
-                                 pygame.Rect(x-2, y-2, self.hero_icon_size+4, self.hero_icon_size+4), 3)
-        
-        # 绘制按钮
-        self._render_button(self.start_button)
-        self._render_button(self.back_button)
-        
-    def _render_button(self, button):
-        """渲染按钮
-        
-        Args:
-            button: 按钮信息字典
-        """
-        # 按钮背景
-        if button["enabled"]:
-            if button["hovered"]:
-                bg_color = (100, 100, 210)
-            else:
-                bg_color = (80, 80, 190)
-        else:
-            bg_color = (70, 70, 70)
-            
-        pygame.draw.rect(self.screen, bg_color, button["rect"], 0, 10)  # 圆角矩形
-        
-        # 边框
-        if button["hovered"] and button["enabled"]:
-            pygame.draw.rect(self.screen, self.hover_color, button["rect"], 2, 10)
-        else:
-            pygame.draw.rect(self.screen, self.border_color, button["rect"], 2, 10)
-        
-        # 按钮文本
-        text_color = self.hover_color if button["hovered"] and button["enabled"] else self.text_color
-        text = self.font.render(button["text"], True, text_color)
-        self.screen.blit(text, (
-            button["rect"].centerx - text.get_width()//2,
-            button["rect"].centery - text.get_height()//2
-        )) 
+        w, h = self.screen.get_size()
+        self.screen.blit(tiled_background((w, h)), (0, 0))
+
+        title = render_text("选择地图与英雄", PALETTE["gold"], 48)
+        self.screen.blit(title, title.get_rect(centerx=w // 2, top=28))
+
+        # 地图
+        self.map_rects = []
+        pw, ph = 208, 132
+        gap = 24
+        total = len(self.maps) * pw + (len(self.maps) - 1) * gap
+        x = (w - total) // 2
+        y = 108
+        label = render_text("地图", PALETTE["text_dim"], 24)
+        self.screen.blit(label, (x, y - 32))
+        for m in self.maps:
+            rect = pygame.Rect(x, y, pw, ph)
+            self.map_rects.append((m["id"], rect))
+            selected = m["id"] == self.selected_map
+            draw_panel(self.screen, rect.inflate(8, 8),
+                       PALETTE["panel_light"] if selected else PALETTE["panel"],
+                       PALETTE["gold"] if selected else PALETTE["line"], 3 if selected else 2)
+            self.screen.blit(self._map_preview(m, (pw, ph)), rect)
+            if selected and self.pinned["map"]:
+                self._draw_pin(rect)
+            if not selected:
+                veil = pygame.Surface((pw, ph), pygame.SRCALPHA)
+                veil.fill((0, 0, 0, 90))
+                self.screen.blit(veil, rect)
+            name = render_text(m["name"], PALETTE["text"] if selected else PALETTE["text_dim"], 24)
+            self.screen.blit(name, name.get_rect(centerx=rect.centerx, top=rect.bottom + 8))
+            x += pw + gap
+
+        # 英雄
+        self.hero_rects = []
+        hw, hh = 132, 132
+        gap = 20
+        total = len(self.heroes) * hw + (len(self.heroes) - 1) * gap
+        x = (w - total) // 2
+        y = 348
+        label = render_text("英雄", PALETTE["text_dim"], 24)
+        self.screen.blit(label, (x, y - 32))
+        for hero in self.heroes:
+            rect = pygame.Rect(x, y, hw, hh)
+            self.hero_rects.append((hero["id"], rect))
+            selected = hero["id"] == self.selected_hero
+            draw_panel(self.screen, rect.inflate(8, 8),
+                       PALETTE["panel_light"] if selected else PALETTE["panel"],
+                       hero["accent"] if selected else PALETTE["line"], 3 if selected else 2)
+            self.screen.blit(self._hero_portrait(hero, (hw, hh)), rect)
+            if selected and self.pinned["hero"]:
+                self._draw_pin(rect)
+            name = render_text(hero["name"], PALETTE["text"] if selected else PALETTE["text_dim"], 24)
+            self.screen.blit(name, name.get_rect(centerx=rect.centerx, top=rect.bottom + 8))
+            x += hw + gap
+
+        # 选中英雄：初始武器 + 属性
+        self._render_hero_info(self.selected_hero, w)
+
+        hint = render_text("点击锁定选择 · 再点解锁 · 方向键切换 · Enter 开始",
+                           PALETTE["text_dim"], 24)
+        self.screen.blit(hint, hint.get_rect(centerx=w // 2, top=592))
+
+        # 按钮
+        for rect, text, hover in ((self.start_btn, "开始游戏", self.hover_start),
+                                  (self.back_btn, "返回", self.hover_back)):
+            fill = PALETTE["line"] if hover else PALETTE["panel"]
+            draw_panel(self.screen, rect, fill, PALETTE["gold"] if hover else PALETTE["line"], 2)
+            t = render_text(text, (255, 240, 200) if hover else PALETTE["text"], 24)
+            self.screen.blit(t, t.get_rect(center=rect.center))
+
+    def _draw_pin(self, rect):
+        """右上角一枚「已锁定」的勾选徽章。"""
+        cx, cy = rect.right - 13, rect.top - 9
+        pygame.draw.circle(self.screen, PALETTE["gold"], (cx, cy), 13)
+        pygame.draw.circle(self.screen, PALETTE["ink"], (cx, cy), 13, 2)
+        pygame.draw.lines(self.screen, PALETTE["ink"], False,
+                          [(cx - 6, cy), (cx - 1, cy + 5), (cx + 7, cy - 5)], 3)
+
+    def _render_hero_info(self, hero_id, screen_w):
+        """两行：初始武器（带图标）+ 英雄定位；下面一行属性。"""
+        from ..hero_config import get_hero_config
+        from ..weapons.weapons_data import get_weapon_config
+
+        cfg = get_hero_config(hero_id)
+        weapon_type = cfg.get("starting_weapon")
+        wcfg = get_weapon_config(weapon_type) or {}
+        s = cfg["base_stats"]
+
+        icon = None
+        icon_path = wcfg.get("icon_path")
+        if icon_path:
+            try:
+                icon = pygame.transform.scale(resource_manager.load_image(icon_path), (26, 26))
+            except Exception:
+                icon = None
+
+        label = render_text("初始武器", PALETTE["text_dim"], 24, shadow=False)
+        name = render_text(wcfg.get("name", weapon_type or "—"),
+                           PALETTE["gold"], 24, shadow=False)
+        element = wcfg.get("element")
+        elem_txt = None
+        elem_color = None
+        if element:
+            from ..elements import element_color, element_name
+            elem_txt = render_text(f"[{element_name(element)}]", element_color(element), 24,
+                                   shadow=False)
+            elem_color = element_color(element)
+
+        desc = render_text(cfg["description"], PALETTE["text_dim"], 24, shadow=False)
+
+        icon_w = (icon.get_width() + 6) if icon else 0
+        total = icon_w + label.get_width() + 8 + name.get_width() + 8 \
+            + (elem_txt.get_width() + 12 if elem_txt else 0) + desc.get_width()
+        x = (screen_w - total) // 2
+        y = 522
+        if icon:
+            self.screen.blit(icon, (x, y + 2))
+            x += icon_w
+        self.screen.blit(label, (x, y))
+        x += label.get_width() + 8
+        self.screen.blit(name, (x, y))
+        x += name.get_width() + 8
+        if elem_txt:
+            self.screen.blit(elem_txt, (x, y))
+            x += elem_txt.get_width() + 12
+        self.screen.blit(desc, (x, y))
+
+        stats_text = (f"生命 {s['max_health']}  ·  速度 {s['speed']}  ·  防御 {s['defense']:g}"
+                      f"  ·  攻击 {s['attack_power']:g}  ·  幸运 {s['luck']:g}")
+        stat = render_text(stats_text, PALETTE["text"], 24, shadow=False)
+        self.screen.blit(stat, stat.get_rect(centerx=screen_w // 2, top=556))
+
+    def _hero_stats_text(self, hero_id):
+        from ..hero_config import get_hero_config
+
+        cfg = get_hero_config(hero_id)
+        s = cfg["base_stats"]
+        return (f"{cfg['description']}    生命 {s['max_health']}  ·  速度 {s['speed']}"
+                f"  ·  防御 {s['defense']:g}  ·  攻击 {s['attack_power']:g}"
+                f"  ·  幸运 {s['luck']:g}")

@@ -68,21 +68,21 @@ class UpgradeManager:
                         level=1,
                         effects={'max_health': 50},
                         description="增加50点最大生命值",
-                        icon_path="images/passives/max_health_up_32x32.png"
+                        icon_path="images/ui/icons/max_health_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="生命强化",
                         level=2,
                         effects={'max_health': 100},
                         description="增加100点最大生命值",
-                        icon_path="images/passives/max_health_up_32x32.png"
+                        icon_path="images/ui/icons/max_health_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="生命强化",
                         level=3,
                         effects={'max_health': 200},
                         description="增加200点最大生命值",
-                        icon_path="images/passives/max_health_up_32x32.png"
+                        icon_path="images/ui/icons/max_health_up.png"
                     )
                 ]
             ),
@@ -95,21 +95,21 @@ class UpgradeManager:
                         level=1,
                         effects={'speed': 0.1},
                         description="移动速度提升10%",
-                        icon_path="images/passives/speed_up_32x32.png"
+                        icon_path="images/ui/icons/speed_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="迅捷",
                         level=2,
                         effects={'speed': 0.2},
                         description="移动速度提升20%",
-                        icon_path="images/passives/speed_up_32x32.png"
+                        icon_path="images/ui/icons/speed_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="迅捷",
                         level=3,
                         effects={'speed': 0.3},
                         description="移动速度提升30%",
-                        icon_path="images/passives/speed_up_32x32.png"
+                        icon_path="images/ui/icons/speed_up.png"
                     )
                 ]
             ),
@@ -122,21 +122,21 @@ class UpgradeManager:
                         level=1,
                         effects={'health_regen': 1},
                         description="每秒回复1点生命值",
-                        icon_path="images/passives/heal_up_32x32.png"
+                        icon_path="images/ui/icons/heal_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="生命回复",
                         level=2,
                         effects={'health_regen': 2},
                         description="每秒回复2点生命值",
-                        icon_path="images/passives/heal_up_32x32.png"
+                        icon_path="images/ui/icons/heal_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="生命回复",
                         level=3,
                         effects={'health_regen': 3},
                         description="每秒回复3点生命值",
-                        icon_path="images/passives/heal_up_32x32.png"
+                        icon_path="images/ui/icons/heal_up.png"
                     )
                 ]
             ),
@@ -149,21 +149,21 @@ class UpgradeManager:
                         level=1,
                         effects={'luck': 0.5},
                         description="幸运值提升50%",
-                        icon_path="images/passives/lucky_up_32x32.png"
+                        icon_path="images/ui/icons/lucky_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="幸运",
                         level=2,
                         effects={'luck': 1},
                         description="幸运值提升100%",
-                        icon_path="images/passives/lucky_up_32x32.png"
+                        icon_path="images/ui/icons/lucky_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="幸运",
                         level=3,
                         effects={'luck': 1.5},
                         description="幸运值提升150%",
-                        icon_path="images/passives/lucky_up_32x32.png"
+                        icon_path="images/ui/icons/lucky_up.png"
                     )
                 ]
             ),
@@ -176,21 +176,21 @@ class UpgradeManager:
                         level=1,
                         effects={'attack_power': 0.1},
                         description="攻击力提升10%",
-                        icon_path="images/passives/damage_up_32x32.png"
+                        icon_path="images/ui/icons/damage_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="攻击力",
                         level=2,
                         effects={'attack_power': 0.2},
                         description="攻击力提升20%",
-                        icon_path="images/passives/damage_up_32x32.png"
+                        icon_path="images/ui/icons/damage_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="攻击力",
                         level=3,
                         effects={'attack_power': 0.3},
                         description="攻击力提升30%",
-                        icon_path="images/passives/damage_up_32x32.png"
+                        icon_path="images/ui/icons/damage_up.png"
                     )
                 ]
             ),
@@ -203,21 +203,21 @@ class UpgradeManager:
                         level=1,
                         effects={'defense': 0.1},
                         description="防御力提升10%",
-                        icon_path="images/passives/defense_up_32x32.png"
+                        icon_path="images/ui/icons/defense_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="防御力",
                         level=2,
                         effects={'defense': 0.2},
                         description="防御力提升20%",
-                        icon_path="images/passives/defense_up_32x32.png"
+                        icon_path="images/ui/icons/defense_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="防御力",
                         level=3,
                         effects={'defense': 0.3},
                         description="防御力提升30%",
-                        icon_path="images/passives/defense_up_32x32.png"
+                        icon_path="images/ui/icons/defense_up.png"
                     )
                 ]
             ),
@@ -230,21 +230,21 @@ class UpgradeManager:
                         level=1,
                         effects={'pickup_range': 25},
                         description="拾取范围增加25",
-                        icon_path="images/passives/absorb_up_32x32.png"
+                        icon_path="images/ui/icons/absorb_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="拾取范围",
                         level=2,
                         effects={'pickup_range': 50},
                         description="拾取范围增加50",
-                        icon_path="images/passives/absorb_up_32x32.png"
+                        icon_path="images/ui/icons/absorb_up.png"
                     ),
                     PassiveUpgradeLevel(
                         name="拾取范围",
                         level=3,
                         effects={'pickup_range': 100},
                         description="拾取范围增加100",
-                        icon_path="images/passives/absorb_up_32x32.png"
+                        icon_path="images/ui/icons/absorb_up.png"
                     )
                 ]
             ),
@@ -257,7 +257,7 @@ class UpgradeManager:
                         level=1,
                         effects={'coins': 25},
                         description="获得25金币",
-                        icon_path="images/items/coin_32x32.png"
+                        icon_path="images/ui/icons/coin.png"
                     )
                 ]
             )        

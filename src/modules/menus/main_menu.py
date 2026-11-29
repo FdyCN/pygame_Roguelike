@@ -1,96 +1,86 @@
 import pygame
+
 from ..resource_manager import resource_manager
-from ..utils import FontManager
+from ..utils import PALETTE, draw_panel, render_text
+from .widgets import OptionList
+
+_BG_CACHE = {}
+
+
+def tiled_background(size, path="packs/pixel_adventure/Background/Blue.png", tint=None):
+    """菜单背景：竖向渐变 + 极淡的 PA 底纹 + 四周压暗。
+
+    直接用 PA 那张 64x64 背景平铺会变成「砖墙壁纸」，所以压到很淡当纹理用。
+    结果缓存，不要每帧重拼。
+    """
+    key = (size, path)
+    if key in _BG_CACHE:
+        return _BG_CACHE[key]
+    w, h = size
+    surf = pygame.Surface(size).convert()
+
+    top = (0x1b, 0x22, 0x30)
+    bottom = (0x0d, 0x10, 0x18)
+    for y in range(h):
+        t = y / max(1, h - 1)
+        c = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+        pygame.draw.line(surf, c, (0, y), (w, y))
+
+    try:
+        tile = resource_manager.load_image(path).copy()
+        tile.set_alpha(16)
+        tw, th = tile.get_size()
+        for y in range(0, h, th):
+            for x in range(0, w, tw):
+                surf.blit(tile, (x, y))
+    except Exception:
+        pass
+
+    # 四周压暗
+    vig = pygame.Surface(size, pygame.SRCALPHA)
+    for i in range(70, 0, -1):
+        a = int(120 * (1 - i / 70) ** 1.4)
+        if a <= 0:
+            continue
+        pygame.draw.rect(vig, (0, 0, 0, a), (i, i, w - i * 2, h - i * 2), 1)
+    surf.blit(vig, (0, 0))
+
+    _BG_CACHE[key] = surf
+    return surf
+
 
 class MainMenu:
     def __init__(self, screen):
         self.screen = screen
         self.is_active = True
-        
-        # 菜单选项和对应的动作
-        self.options = ["开始新游戏", "读取存档", "设置", "退出游戏"]
-        self.actions = ["start", "load", "settings", "quit"]
-        self.selected_index = 0
-        
-        # 加载字体
-        self.title_font = FontManager.get_font(74)
-        self.option_font = FontManager.get_font(50)
-        
-        # 颜色设置
-        self.title_color = (255, 255, 255)
-        self.text_color = (200, 200, 200)
-        self.hover_color = (255, 255, 0)
-        
-        # 计算菜单位置
-        self.screen_center_x = self.screen.get_width() // 2
-        self.title_y = 100
-        self.first_option_y = 300
-        self.option_padding = 60
-        
-        # 存储选项的矩形区域（用于检测鼠标点击）
+        self.options = ["开始新游戏", "读取存档", "退出游戏"]
+        self.actions = ["start", "load", "quit"]
+
+        w, h = screen.get_size()
+        self.list = OptionList(self.options, w // 2 - 160, h // 2 - 30, 320, 56, 14, font_size=24)
         self.option_rects = []
-        
-        # 加载背景图片（如果有的话）
-        try:
-            self.background = resource_manager.load_image('menu_background', 'images/menu/background.png')
-            self.background = pygame.transform.scale(self.background, (screen.get_width(), screen.get_height()))
-        except:
-            self.background = None
-            
+        self._bg = None
+
     def handle_event(self, event):
-        """处理输入事件"""
-        if event.type == pygame.KEYDOWN:
-            if event.key in [pygame.K_UP, pygame.K_w]:
-                self.selected_index = (self.selected_index - 1) % len(self.options)
-                resource_manager.play_sound("menu_move")
-            elif event.key in [pygame.K_DOWN, pygame.K_s]:
-                self.selected_index = (self.selected_index + 1) % len(self.options)
-                resource_manager.play_sound("menu_move")
-            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
-                resource_manager.play_sound("menu_select")
-                return self.actions[self.selected_index]
-                
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    resource_manager.play_sound("menu_select")
-                    return self.actions[i]
-                    
-        elif event.type == pygame.MOUSEMOTION:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    if self.selected_index != i:
-                        self.selected_index = i
-                        resource_manager.play_sound("menu_move")
-                    break
-                    
-        return None
-        
+        i = self.list.handle_event(event)
+        if i is None:
+            return None
+        return self.actions[i]
+
     def render(self):
-        """渲染主菜单"""
-        # 绘制背景
-        if self.background:
-            self.screen.blit(self.background, (0, 0))
-        else:
-            self.screen.fill((0, 0, 0))
-            
-        # 绘制标题
-        title_text = self.title_font.render("像素生存", True, self.title_color)
-        title_rect = title_text.get_rect(center=(self.screen_center_x, self.title_y))
-        self.screen.blit(title_text, title_rect)
-        
-        # 清空之前的选项矩形
-        self.option_rects.clear()
-        
-        # 绘制选项
-        for i, option in enumerate(self.options):
-            color = self.hover_color if i == self.selected_index else self.text_color
-            text = self.option_font.render(option, True, color)
-            rect = text.get_rect(center=(self.screen_center_x, self.first_option_y + i * self.option_padding))
-            self.screen.blit(text, rect)
-            self.option_rects.append(rect)
-            
-        # 更新显示
-        pygame.display.flip() 
+        self.screen.fill(PALETTE["ink"])
+        bg = tiled_background(self.screen.get_size())
+        self.screen.blit(bg, (0, 0))
+
+        w = self.screen.get_width()
+        title = render_text("像 素 生 存", PALETTE["gold"], 72)
+        self.screen.blit(title, title.get_rect(centerx=w // 2, top=110))
+        sub = render_text("PIXEL SURVIVORS", PALETTE["text_dim"], 24)
+        self.screen.blit(sub, sub.get_rect(centerx=w // 2, top=200))
+
+        self.list.render(self.screen)
+        self.option_rects = [self.list.rect_at(i) for i in range(len(self.options))]
+
+        hint = render_text("WASD 移动 · ESC 暂停 · F2 显示碰撞框 · F11 全屏", PALETTE["text_dim"], 24)
+        self.screen.blit(hint, hint.get_rect(centerx=w // 2,
+                                            bottom=self.screen.get_height() - 30))

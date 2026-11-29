@@ -1,0 +1,234 @@
+"""出怪导演：梯度式的波次刷怪。
+
+设计目标（对齐《吸血鬼幸存者》的节奏）：
+1. **前期只出最基础的怪**，让玩家先熟悉操作；
+2. **一波一波**：连续刷怪的间隔按正弦波动，每 22 秒一个波峰，
+   同时在波峰处一次性补一小波（burst），形成"涌上来 → 缓一下"的节奏；
+3. **新怪是解锁进来的**：每个阶段有独立的构成比例，越往后配比越杂；
+4. **精英 / BOSS 按时间表出现**，出现时屏幕中央有播报。
+
+时间表（秒）：
+
+    0:00  试探     幽灵
+    1:00  增援     + 萝卜
+    2:00  混编     + 史莱姆、小鸡
+    3:00  包围     + 兔子
+    4:00  压迫     + 愤怒猪
+    5:00  精英潮   + 蘑菇，并开始周期性刷精英
+   10:00  绝境     开始周期性刷 BOSS
+
+精英：5:00 第一次，之后每 120 秒一次。
+BOSS：10:00 第一次，之后每 300 秒一次。
+"""
+import math
+import random
+
+from ..effects import fx
+
+WAVE_PERIOD = 22.0        # 一个「波」的长度（秒）
+WAVE_AMPLITUDE = 0.55     # 波峰波谷的间隔差异
+
+# 阶段表。interval 是「刚进这个阶段 → 这个阶段末尾」的刷怪间隔（秒），
+# 会在这个区间内线性收紧，再叠加正弦波动。
+PHASES = [
+    {
+        "from": 0, "name": "试探",
+        "types": {"ghost": 1.0},
+        "interval": (1.80, 1.05), "burst": 2,
+    },
+    {
+        "from": 60, "name": "增援",
+        "types": {"ghost": 7, "radish": 3},
+        "interval": (1.15, 0.92), "burst": 3,
+    },
+    {
+        "from": 120, "name": "混编",
+        "types": {"ghost": 5, "radish": 3, "slime": 2, "chicken": 2},
+        "interval": (1.00, 0.80), "burst": 3,
+    },
+    {
+        "from": 180, "name": "包围",
+        "types": {"ghost": 4, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2},
+        "interval": (0.90, 0.68), "burst": 4,
+    },
+    {
+        "from": 240, "name": "压迫",
+        "types": {"ghost": 4, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2,
+                  "angrypig": 2},
+        "interval": (0.82, 0.60), "burst": 4,
+    },
+    {
+        "from": 300, "name": "精英潮",
+        "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2,
+                  "angrypig": 2, "mushroom": 2},
+        "interval": (0.74, 0.46), "burst": 5,
+    },
+    {
+        "from": 420, "name": "混战",
+        "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 3, "bunny": 2,
+                  "angrypig": 2, "mushroom": 2},
+        "interval": (0.62, 0.34), "burst": 6,
+    },
+    {
+        "from": 600, "name": "绝境",
+        "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 3, "bunny": 3,
+                  "angrypig": 3, "mushroom": 3},
+        "interval": (0.52, 0.26), "burst": 7,
+    },
+]
+
+# 精英 / BOSS 时间表
+ELITE_FIRST = 300.0
+ELITE_INTERVAL = 120.0
+BOSS_FIRST = 600.0
+BOSS_INTERVAL = 300.0
+
+ELITE_KINDS = ["bat", "angrypig", "skull"]
+BOSS_KINDS = ["skull"]
+
+
+def phase_at(game_time):
+    current = PHASES[0]
+    for p in PHASES:
+        if game_time >= p["from"]:
+            current = p
+        else:
+            break
+    return current
+
+
+def phase_index(game_time):
+    idx = 0
+    for i, p in enumerate(PHASES):
+        if game_time >= p["from"]:
+            idx = i
+    return idx
+
+
+def _phase_end(index):
+    if index + 1 < len(PHASES):
+        return PHASES[index + 1]["from"]
+    return PHASES[index]["from"] + 300
+
+
+def current_interval(game_time):
+    """当前刷怪间隔：阶段内线性收紧 + 正弦波动。"""
+    idx = phase_index(game_time)
+    phase = PHASES[idx]
+    start, end = phase["interval"]
+    span = max(1.0, _phase_end(idx) - phase["from"])
+    progress = min(1.0, (game_time - phase["from"]) / span)
+    base = start + (end - start) * progress
+    # 波峰（sin < 0）时更密，波谷时更稀
+    pulse = 1.0 + WAVE_AMPLITUDE * math.sin(math.tau * game_time / WAVE_PERIOD)
+    return max(0.12, base * pulse)
+
+
+def pick_type(game_time):
+    phase = phase_at(game_time)
+    types = list(phase["types"].keys())
+    weights = list(phase["types"].values())
+    return random.choices(types, weights=weights, k=1)[0]
+
+
+class SpawnDirector:
+    """负责「什么时候、刷什么」。EnemyManager 只负责真正创建敌人。"""
+
+    def __init__(self):
+        self.timer = 0.0
+        self.last_wave = -1
+        self.last_phase = -1
+        self.next_elite = ELITE_FIRST
+        self.next_boss = BOSS_FIRST
+        self.enabled = True
+
+    def reset(self):
+        self.timer = 0.0
+        self.last_wave = -1
+        self.last_phase = -1
+        self.next_elite = ELITE_FIRST
+        self.next_boss = BOSS_FIRST
+
+    # ---------------- 主循环 ----------------
+
+    def tick(self, dt, manager, player):
+        if not self.enabled or not manager.spawning_enabled:
+            return
+
+        t = manager.game_time
+
+        # 阶段播报
+        idx = phase_index(t)
+        if idx != self.last_phase:
+            self.last_phase = idx
+            if idx > 0:
+                fx.add_banner(f"{PHASES[idx]['name']}", (230, 200, 120), 1.6)
+                # 进入新阶段时先来一波，让玩家立刻感觉到变化
+                self._burst(manager, player, PHASES[idx]["burst"] + 2)
+
+        # 波峰 burst
+        wave = int(t // WAVE_PERIOD)
+        if wave != self.last_wave:
+            self.last_wave = wave
+            if wave > 0:
+                self._burst(manager, player, PHASES[idx]["burst"])
+
+        # 连续刷怪
+        interval = current_interval(t)
+        self.timer += dt
+        guard = 0
+        while self.timer >= interval and guard < 12:
+            self.timer -= interval
+            guard += 1
+            if len(manager.enemies) >= manager.max_alive:
+                self.timer = 0.0
+                break
+            self._spawn_one(manager, player)
+            interval = current_interval(t)
+
+        # 精英 / BOSS
+        self._check_events(manager, player, t)
+
+    # ---------------- 具体刷怪 ----------------
+
+    def _spawn_one(self, manager, player):
+        enemy_type = pick_type(manager.game_time)
+        x, y = manager._pick_spawn_point(player)
+        manager.spawn_enemy(enemy_type, x, y, element=manager._roll_element())
+
+    def _burst(self, manager, player, count):
+        if not manager.spawning_enabled or count <= 0:
+            return
+        for i in range(count):
+            if len(manager.enemies) >= manager.max_alive:
+                return
+            angle = math.tau * i / count + random.uniform(-0.25, 0.25)
+            manager._spawn_at_angle(player, angle, manager.spawn_radius * 0.92)
+
+    def _check_events(self, manager, player, t):
+        while t >= self.next_elite:
+            self._spawn_special(manager, player, "elite")
+            self.next_elite += ELITE_INTERVAL
+
+        while t >= self.next_boss:
+            self._spawn_special(manager, player, "boss")
+            self.next_boss += BOSS_INTERVAL
+
+    def _spawn_special(self, manager, player, kind):
+        if kind == "boss":
+            enemy_type = random.choice(BOSS_KINDS)
+            hp_mult, scale = 5.0, 1.9
+            banner, color = "BOSS 出现", (255, 120, 120)
+        else:
+            enemy_type = random.choice(ELITE_KINDS)
+            hp_mult, scale = 2.2, 1.35
+            banner, color = "精英来袭", (255, 210, 120)
+
+        angle = random.uniform(0, math.tau)
+        x, y = manager._spawn_at_angle(
+            player, angle, manager.spawn_radius * 1.05,
+            enemy_type=enemy_type, hp_mult=hp_mult, scale=scale)
+        if x is not None:
+            fx.add_banner(banner, color, 1.8)
+            fx.add_trauma(0.3)
+            fx.add_flash(0.25, color)

@@ -1,230 +1,189 @@
-import pygame
 import os
+import pygame
+
+ASSETS_DIR = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets")
+)
+
+# 全局色板：UI / 描边 / 特效都从这儿取色，避免又冒出第四种风格
+PALETTE = {
+    "ink":         (0x16, 0x18, 0x24),
+    "panel":       (0x22, 0x26, 0x34),
+    "panel_light": (0x2d, 0x33, 0x44),
+    "line":        (0x4d, 0x58, 0x71),
+    "line_bright": (0x7d, 0x8b, 0xa6),
+    "text":        (0xc2, 0xcc, 0xdd),
+    "text_dim":    (0x8a, 0x95, 0xac),
+    "gold":        (0xe1, 0xca, 0x33),
+    "hp":          (0xe4, 0x4a, 0x4a),
+    "hp_dark":     (0x5e, 0x22, 0x2c),
+    "exp":         (0x5c, 0xc8, 0xd8),
+    "exp_dark":    (0x22, 0x46, 0x56),
+    "mana":        (0xa4, 0x7c, 0xe8),
+    "moss":        (0x65, 0x84, 0x4e),
+    "fire":        (0xe6, 0x8d, 0x41),
+    "ice":         (0x8d, 0xc8, 0xe8),
+}
+
 
 class FontManager:
-    @staticmethod
-    def get_font(size=36):
-        """
-        获取支持中文的字体
-        
-        Args:
-            size: 字体大小
-            
-        Returns:
-            pygame.font.Font: 支持中文的字体对象
-        """
-        # 检查常见的中文字体路径
-        font_path = None
-        possible_fonts = [
-            # Windows 中文字体
-            "C:/Windows/Fonts/simhei.ttf",  # 黑体
-            "C:/Windows/Fonts/simsun.ttc",  # 宋体
-            "C:/Windows/Fonts/msyh.ttc",    # 微软雅黑
-            
-            # macOS 中文字体
-            "/System/Library/Fonts/PingFang.ttc",
-            
-            # Linux 中文字体
-            "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-        ]
+    """统一字体入口。
 
-        for font in possible_fonts:
-            if os.path.exists(font):
-                font_path = font
+    优先使用随包像素字体（Fusion Pixel，SIL OFL-1.1，含中文），
+    保证任何系统上中文都不会变成方块；找不到时才回退系统字体。
+
+    像素字体必须按 12px 整数倍渲染才是像素对齐的，
+    所以传进来的任意字号会被吸附到最近的 12 的倍数。
+    """
+
+    PIXEL_BASE = 12
+    _cache = {}
+    _pixel_font_path = None
+    _resolved = False
+
+    @classmethod
+    def _find_pixel_font(cls):
+        if cls._resolved:
+            return cls._pixel_font_path
+        cls._resolved = True
+        fonts_dir = os.path.join(ASSETS_DIR, "fonts")
+        for name in (
+            "fusion-pixel-12px-proportional-zh_hans.ttf",
+            "fusion-pixel-12px-monospaced-zh_hans.ttf",
+        ):
+            p = os.path.join(fonts_dir, name)
+            if os.path.exists(p):
+                cls._pixel_font_path = p
                 break
-        
-        try:
-            if font_path:
-                return pygame.font.Font(font_path, size)
-            else:
-                # 如果找不到中文字体，使用系统默认字体
-                return pygame.font.SysFont("arial", size)
-        except:
-            # 如果出错，回退到默认字体
-            return pygame.font.Font(None, size) 
-    
+        return cls._pixel_font_path
 
-def create_default_knife_image():
-    """
-    创建一个默认的像素风格刀具图案
-    返回: 保存的文件路径
-    """
-    # 创建一个32x32的surface
-    surface = pygame.Surface((32, 32), pygame.SRCALPHA)
-    
-    # 定义刀具的颜色
-    blade_color = (192, 192, 192)  # 银色
-    handle_color = (139, 69, 19)   # 棕色
-    
-    # 绘制刀刃（一个简单的三角形）
-    blade_points = [(16, 4), (20, 12), (12, 12)]
-    pygame.draw.polygon(surface, blade_color, blade_points)
-    
-    # 绘制刀柄
-    pygame.draw.rect(surface, handle_color, (14, 12, 4, 16))
-    
-    # 确保目录存在
-    os.makedirs('assets/images/weapons', exist_ok=True)
-    
-    # 保存图像
-    file_path = 'assets/images/weapons/knife.png'
-    pygame.image.save(surface, file_path)
-    
-    return file_path 
+    @classmethod
+    def _snap(cls, size):
+        base = cls.PIXEL_BASE
+        return max(base, int(round(size / base)) * base)
 
-def pixel_perfect_collision(surface1, rect1, surface2, rect2):
-    """
-    实现基于像素的精确碰撞检测
-    
-    Args:
-        surface1: 第一个对象的Surface
-        rect1: 第一个对象的矩形位置
-        surface2: 第二个对象的Surface
-        rect2: 第二个对象的矩形位置
-        
-    Returns:
-        bool: 如果两个对象在像素级别发生碰撞则返回True
-    """
-    # 计算重叠区域
-    overlap_rect = rect1.clip(rect2)
-    
-    if overlap_rect.width == 0 or overlap_rect.height == 0:
-        return False
-    
-    # 计算重叠区域在每个表面上的坐标
-    offset_1 = (overlap_rect.x - rect1.x, overlap_rect.y - rect1.y)
-    offset_2 = (overlap_rect.x - rect2.x, overlap_rect.y - rect2.y)
-    
-    # 创建子表面
-    try:
-        subsurface1 = surface1.subsurface((offset_1[0], offset_1[1], overlap_rect.width, overlap_rect.height))
-        subsurface2 = surface2.subsurface((offset_2[0], offset_2[1], overlap_rect.width, overlap_rect.height))
-    except ValueError:
-        # 如果无法创建子表面，可能是因为重叠区域位于表面之外
-        return False
-    
-    # 获取重叠区域的像素数组
-    pixels1 = pygame.surfarray.array_alpha(subsurface1)
-    pixels2 = pygame.surfarray.array_alpha(subsurface2)
-    
-    # 检查是否有重叠的非透明像素
-    for x in range(overlap_rect.width):
-        for y in range(overlap_rect.height):
-            if pixels1[x, y] > 127 and pixels2[x, y] > 127:
-                return True
-    
-    return False
+    @classmethod
+    def get_font(cls, size=36):
+        path = cls._find_pixel_font()
+        if path:
+            size = cls._snap(size)
+            key = ("pixel", size)
+            if key not in cls._cache:
+                cls._cache[key] = pygame.font.Font(path, size)
+            return cls._cache[key]
+
+        key = ("sys", size)
+        if key in cls._cache:
+            return cls._cache[key]
+        candidates = [
+            "/System/Library/Fonts/Hiragino Sans GB.ttc",
+            "/System/Library/Fonts/STHeiti Medium.ttc",
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "C:/Windows/Fonts/msyh.ttc",
+            "C:/Windows/Fonts/simhei.ttf",
+            "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        ]
+        for p in candidates:
+            if os.path.exists(p):
+                try:
+                    font = pygame.font.Font(p, size)
+                    cls._cache[key] = font
+                    return font
+                except Exception:
+                    continue
+        font = pygame.font.SysFont("arial", size)
+        cls._cache[key] = font
+        return font
+
+
+def render_text(text, color, size=24, shadow=True, shadow_color=None):
+    """统一文字渲染：自带 1px 阴影，复杂背景上也看得清。"""
+    font = FontManager.get_font(size)
+    surf = font.render(text, True, color)
+    if not shadow:
+        return surf
+    sc = shadow_color or PALETTE["ink"]
+    shadow_surf = font.render(text, True, sc)
+    out = pygame.Surface((surf.get_width() + 2, surf.get_height() + 2), pygame.SRCALPHA)
+    out.blit(shadow_surf, (2, 2))
+    out.blit(surf, (0, 0))
+    return out
+
+
+def draw_panel(surface, rect, fill=None, border=None, border_width=2, radius=0):
+    fill = fill or PALETTE["panel"]
+    border = border or PALETTE["line"]
+    pygame.draw.rect(surface, fill, rect, border_radius=radius)
+    pygame.draw.rect(surface, border, rect, border_width, border_radius=radius)
+
 
 def create_mask_from_surface(surface, threshold=127):
-    """
-    从Surface创建碰撞遮罩，提取图像边缘
-    
-    Args:
-        surface: 源Surface对象
-        threshold: Alpha通道阈值，大于此值的像素被认为是不透明的
-        
-    Returns:
-        pygame.mask.Mask: 基于非透明像素的遮罩
-    """
     return pygame.mask.from_surface(surface, threshold)
 
-def apply_mask_collision(sprite1, sprite2):
+
+def apply_mask_collision(sprite1, sprite2, offset=None):
+    """遮罩碰撞。
+
+    offset 是 sprite2 相对 sprite1 的像素偏移。默认用 rect 差值，
+    但玩家/敌人用的是不同坐标系（屏幕 vs 世界），调用方必须显式传 offset。
     """
-    使用图像遮罩检测两个精灵之间的碰撞
-    
-    Args:
-        sprite1: 第一个精灵对象(需要有image和rect属性)
-        sprite2: 第二个精灵对象(需要有image和rect属性)
-        
-    Returns:
-        bool: 如果遮罩碰撞则返回True，否则返回False
-    """
-    # 为精灵创建遮罩(如果尚未创建)
-    if not hasattr(sprite1, 'mask') or sprite1.mask is None:
+    if getattr(sprite1, "mask", None) is None:
         sprite1.mask = create_mask_from_surface(sprite1.image)
-    if not hasattr(sprite2, 'mask') or sprite2.mask is None:
+    if getattr(sprite2, "mask", None) is None:
         sprite2.mask = create_mask_from_surface(sprite2.image)
-    
-    # 计算偏移量
-    offset = (
-        sprite2.rect.x - sprite1.rect.x,
-        sprite2.rect.y - sprite1.rect.y
-    )
-    
-    # 检测遮罩碰撞
+
+    if offset is None:
+        offset = (sprite2.rect.x - sprite1.rect.x, sprite2.rect.y - sprite1.rect.y)
+
     return sprite1.mask.overlap(sprite2.mask, offset) is not None
 
+
 def extract_sprite_outline(surface, outline_color=(255, 0, 0), outline_thickness=1):
-    """
-    提取精灵图像的轮廓并创建带轮廓的新图像
-    
-    Args:
-        surface: 源Surface对象
-        outline_color: 轮廓颜色(R,G,B)
-        outline_thickness: 轮廓粗细，以像素为单位
-        
-    Returns:
-        pygame.Surface: 包含原始图像和其轮廓的新Surface
-    """
-    # 创建一个与原始Surface相同大小的新Surface(带透明通道)
-    if surface.get_alpha() is None:
-        outline_surface = pygame.Surface(surface.get_size()).convert_alpha()
-        outline_surface.fill((0, 0, 0, 0))
-    else:
-        outline_surface = pygame.Surface(surface.get_size(), pygame.SRCALPHA).convert_alpha()
-        outline_surface.fill((0, 0, 0, 0))
-    
-    # 创建遮罩并提取轮廓
-    mask = create_mask_from_surface(surface)
-    outline_mask = pygame.mask.Mask(mask.get_size())
-    
-    # 扩大遮罩以创建轮廓
-    for x in range(mask.get_size()[0]):
-        for y in range(mask.get_size()[1]):
-            if mask.get_at((x, y)):
-                for dx in range(-outline_thickness, outline_thickness + 1):
-                    for dy in range(-outline_thickness, outline_thickness + 1):
-                        nx, ny = x + dx, y + dy
-                        if 0 <= nx < mask.get_size()[0] and 0 <= ny < mask.get_size()[1]:
-                            outline_mask.set_at((nx, ny), 1)
-    
-    # 保留轮廓而移除原始形状区域
-    for x in range(mask.get_size()[0]):
-        for y in range(mask.get_size()[1]):
-            if mask.get_at((x, y)):
-                outline_mask.set_at((x, y), 0)
-    
-    # 将轮廓绘制到新表面
-    outline_surface_tmp = outline_mask.to_surface(setcolor=outline_color)
-    outline_surface_tmp.set_colorkey((0, 0, 0))
-    outline_surface.blit(outline_surface_tmp, (0, 0))
-    
-    # 将原始图像绘制在轮廓上方
-    outline_surface.blit(surface, (0, 0))
-    
-    return outline_surface
+    """取精灵的外轮廓（只在 F2 调试时用，性能不敏感）。"""
+    mask = pygame.mask.from_surface(surface)
+    dilated = pygame.mask.Mask(mask.get_size())
+    for dx in range(-outline_thickness, outline_thickness + 1):
+        for dy in range(-outline_thickness, outline_thickness + 1):
+            if dx == 0 and dy == 0:
+                continue
+            shifted = pygame.mask.Mask(mask.get_size())
+            shifted.draw(mask, (dx, dy))
+            dilated = dilated.union(shifted)
+    ring = dilated.copy()
+    ring.erase(mask, (0, 0))
+
+    tmp = ring.to_surface(setcolor=tuple(outline_color) + (255,), unsetcolor=(0, 0, 0, 0))
+    out = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+    out.blit(tmp, (0, 0))
+    out.blit(surface, (0, 0))
+    return out
+
 
 def create_outlined_sprite(sprite, outline_color=(255, 0, 0), outline_thickness=1):
-    """
-    为精灵添加可见轮廓
-    
-    Args:
-        sprite: 精灵对象(需要有image属性)
-        outline_color: 轮廓颜色(R,G,B)
-        outline_thickness: 轮廓粗细，以像素为单位
-        
-    Returns:
-        pygame.Surface: 带有轮廓的图像
-    """
-    # 确保精灵有图像
-    if not hasattr(sprite, 'image') or sprite.image is None:
+    if not hasattr(sprite, "image") or sprite.image is None:
         return None
-    
-    # 创建轮廓图像
-    outlined_image = extract_sprite_outline(
-        sprite.image,
-        outline_color=outline_color,
-        outline_thickness=outline_thickness
+    return extract_sprite_outline(
+        sprite.image, outline_color=outline_color, outline_thickness=outline_thickness
     )
-    
-    return outlined_image 
+
+
+_shadow_cache = {}
+
+
+def get_shadow(width, height=None):
+    """角色脚下一小片软阴影，预渲染后缓存。"""
+    height = height or max(4, width // 3)
+    key = (width, height)
+    if key in _shadow_cache:
+        return _shadow_cache[key]
+    surf = pygame.Surface((width, height), pygame.SRCALPHA)
+    steps = 3
+    for i in range(steps, 0, -1):
+        w = int(width * i / steps)
+        h = int(height * i / steps)
+        layer = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.ellipse(layer, (8, 10, 16, int(90 / i)), (0, 0, w, h))
+        surf.blit(layer, ((width - w) // 2, (height - h) // 2))
+    _shadow_cache[key] = surf
+    return surf

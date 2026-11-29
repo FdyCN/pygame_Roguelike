@@ -4,8 +4,7 @@
 """
 
 from .base_component import Component
-import inspect
-from ..weapons.weapon_utils import create_weapon
+from ..weapons.weapon_utils import create_weapon, get_available_weapon_types
 
 class WeaponManager(Component):
     """武器管理组件，处理实体的武器系统"""
@@ -38,19 +37,13 @@ class WeaponManager(Component):
         Returns:
             object: 成功时返回武器实例，失败时返回None
         """
-        if len(self.weapons) < self.max_weapons and weapon_type in self.available_weapons:
+        if len(self.weapons) < self.max_weapons and weapon_type in get_available_weapon_types():
             # 检查是否已有该类型武器
             for weapon in self.weapons:
                 if weapon.type == weapon_type:
                     return None
             
-            # 尝试使用工厂方法创建武器
             weapon = create_weapon(weapon_type, self.owner)
-            
-            # 如果工厂创建失败，使用旧方法兼容
-            if weapon is None and weapon_type in self.available_weapons:
-                weapon = self.available_weapons[weapon_type](self.owner)
-                
             if weapon:
                 self.weapons.append(weapon)
                 self.weapon_levels[weapon_type] = 1
@@ -95,20 +88,7 @@ class WeaponManager(Component):
             enemies = []
         
         for weapon in self.weapons:
-            # 检查weapon.update方法所需的参数数量
-            update_signature = inspect.signature(weapon.update)
-            
-            # 根据参数数量决定如何调用update方法
-            if len(update_signature.parameters) > 1:  # 如果需要额外参数（比如敌人列表）
-                weapon.update(dt, enemies)
-            else:
-                weapon.update(dt)
-        
-        # 更新玩家的攻击力影响
-        if hasattr(self.owner, 'passive') and self.owner.passive:
-            attack_power = self.owner.passive.get_passive_level('attack_power')
-            if attack_power > 0:
-                self.apply_attack_power_bonus()
+            weapon.update(dt, enemies)
     
     def render(self, screen, camera_x, camera_y):
         """
@@ -148,7 +128,7 @@ class WeaponManager(Component):
             return True
             
         # 没有该武器且武器栏未满 - 添加新武器
-        elif len(self.weapons) < self.max_weapons and weapon_type in self.available_weapons:
+        elif len(self.weapons) < self.max_weapons and weapon_type in get_available_weapon_types():
             weapon = self.add_weapon(weapon_type)
             if weapon:
                 self.weapon_levels[weapon_type] = level

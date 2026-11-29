@@ -97,7 +97,11 @@ class MovementComponent(Component):
         """
         if not self.enabled:
             return
-            
+
+        # moving 是唯一事实来源：每帧重算方向，
+        # 这样程序化控制（AI/回放/手柄）只要改 moving 就够了。
+        self._update_movement_direction()
+
         # 计算速度
         self.velocity = self.direction * self.speed
         

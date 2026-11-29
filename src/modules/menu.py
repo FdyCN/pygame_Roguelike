@@ -1,412 +1,545 @@
 import pygame
-from .utils import FontManager
-from .upgrade_system import UpgradeManager, UpgradeType, WeaponUpgradeLevel
-from .resource_manager import resource_manager
 
-class Button:
-    def __init__(self, x, y, width, height, text, font, color=(200, 200, 200), hover_color=(255, 255, 255)):
-        self.rect = pygame.Rect(x, y, width, height)
-        self.text = text
-        self.font = font
-        self.color = color
-        self.hover_color = hover_color
-        self.is_hovered = False
-        self.text_surface = self.font.render(self.text, True, self.color)
-        self.text_rect = self.text_surface.get_rect(center=self.rect.center)
-        
-    def update(self, mouse_pos):
-        self.is_hovered = self.rect.collidepoint(mouse_pos)
-        self.text_surface = self.font.render(self.text, True, self.hover_color if self.is_hovered else self.color)
-        self.text_rect = self.text_surface.get_rect(center=self.rect.center)
-        
-    def render(self, screen):
-        pygame.draw.rect(screen, (50, 50, 50), self.rect, 0, 10)
-        if self.is_hovered:
-            pygame.draw.rect(screen, (100, 100, 100), self.rect, 3, 10)
-        screen.blit(self.text_surface, self.text_rect)
-        
-    def is_clicked(self, event):
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            return self.is_hovered
-        return False
+from .resource_manager import resource_manager
+from .utils import PALETTE, draw_panel, render_text
+from .upgrade_system import WeaponUpgradeLevel
+from .menus.widgets import OptionList, dim
+
+STAT_LABELS = {
+    "max_health": "生命上限",
+    "health": "生命",
+    "speed": "移动速度",
+    "defense": "防御",
+    "health_regen": "生命回复",
+    "exp_multiplier": "经验获取",
+    "pickup_range": "拾取范围",
+    "attack_power": "攻击力",
+    "luck": "幸运",
+    "coins": "金币",
+    "damage": "伤害",
+    "attack_speed": "攻速",
+    "projectile_speed": "弹速",
+    "projectiles_per_cast": "弹数",
+    "spread_angle": "散射角",
+    "can_penetrate": "穿透",
+    "max_penetration": "穿透数",
+    "penetration_damage_reduction": "穿透衰减",
+    "lifetime": "存活时间",
+    "explosion_radius": "爆炸范围",
+    "burn_duration": "燃烧时长",
+    "burn_damage": "燃烧伤害",
+    "freeze_duration": "冰冻时长",
+    "slow_percent": "减速",
+    "cooldown": "冷却",
+    "radius": "范围",
+}
+
+VALUE_SUFFIX = {
+    "attack_speed": " 次/秒",
+    "speed": "",
+    "cooldown": " 秒",
+    "burn_duration": " 秒",
+    "freeze_duration": " 秒",
+    "lifetime": " 秒",
+    "spread_angle": "°",
+    "slow_percent": "%",
+    "explosion_radius": " 像素",
+}
+
+
+def _fmt_effect(stat, value):
+    key = getattr(stat, "value", str(stat))
+    key = str(key).lower()
+    label = STAT_LABELS.get(key, key)
+    if isinstance(value, bool):
+        return f"{label}: {'是' if value else '否'}"
+    suffix = VALUE_SUFFIX.get(key, "")
+    if isinstance(value, float):
+        return f"{label}: {value:g}{suffix}"
+    return f"{label}: {value}{suffix}"
+
 
 class Menu:
+    """菜单基类：统一遮罩 + 面板 + 选项列表。"""
+
+    width = 460
+    height = 380
+
     def __init__(self, screen):
         self.screen = screen
         self.is_active = False
-        
-        # 基础菜单样式
-        self.width = 400
-        self.height = 300
-        self.x = (screen.get_width() - self.width) // 2
-        self.y = (screen.get_height() - self.height) // 2
-        
-        # 基础颜色
-        self.bg_color = (30, 30, 30)
-        self.border_color = (100, 100, 100)
-        self.selected_color = (80, 80, 80)
-        self.text_color = (200, 200, 200)
-        self.hover_color = (255, 255, 255)
-        self.title_color = (255, 215, 0)  # 金色
-        
-        # 基础字体
-        self.title_font = FontManager.get_font(48)
-        self.option_font = FontManager.get_font(32)
-        self.desc_font = FontManager.get_font(24)
-        
+        self.rect = pygame.Rect((screen.get_width() - self.width) // 2,
+                                (screen.get_height() - self.height) // 2,
+                                self.width, self.height)
+
     def show(self):
         self.is_active = True
-        
+
     def hide(self):
         self.is_active = False
-        
-    def _create_overlay(self):
-        """创建半透明背景"""
-        overlay = pygame.Surface((self.screen.get_width(), self.screen.get_height()))
-        overlay.fill((0, 0, 0))
-        overlay.set_alpha(128)
-        self.screen.blit(overlay, (0, 0))
-        
-    def _draw_menu_background(self):
-        """绘制菜单背景"""
-        pygame.draw.rect(self.screen, self.bg_color, 
-                        (self.x, self.y, self.width, self.height))
-        pygame.draw.rect(self.screen, self.border_color,
-                        (self.x, self.y, self.width, self.height), 2)
-                        
-    def _is_mouse_over_option(self, mouse_pos, option_rect):
-        """检查鼠标是否悬停在选项上"""
-        return option_rect.collidepoint(mouse_pos)
+
+    def _layout(self):
+        self.rect = pygame.Rect((self.screen.get_width() - self.width) // 2,
+                                (self.screen.get_height() - self.height) // 2,
+                                self.width, self.height)
+
 
 class PauseMenu(Menu):
+    """暂停界面：左边武器/被动，右边属性（基础 → 含加成），底部按钮。"""
+
+    OPTIONS = ["继续", "保存", "重开", "主菜单", "退出"]
+    ACTIONS = ["continue", "save", "restart", "main_menu", "exit"]
+
+    STAT_ROWS = [
+        ("max_health", "生命上限", "int"),
+        ("speed", "移动速度", "int"),
+        ("defense", "防御减伤", "pct"),
+        ("health_regen", "生命回复", "per_s"),
+        ("attack_power", "攻击力", "pct_bonus"),
+        ("luck", "幸运", "float"),
+        ("pickup_range", "拾取范围", "int"),
+        ("exp_multiplier", "经验获取", "pct_bonus"),
+    ]
+
     def __init__(self, screen):
         super().__init__(screen)
-        self.options = ["继续游戏", "保存游戏", "重新开始", "返回主菜单", "退出游戏"]
-        self.selected_index = 0
-        self.option_rects = []  # 存储选项的矩形区域
-        
+        self.width = min(980, screen.get_width() - 80)
+        self.height = min(640, screen.get_height() - 60)
+        self._layout()
+        self.player = None
+        self.game = None
+        self.list = OptionList(self.OPTIONS, self.rect.x + 24, self.rect.bottom - 66,
+                               self.rect.width - 48, 46, 10, font_size=24, horizontal=True)
+        self._icon_cache = {}
+
+    def show(self, player=None, game=None):
+        super().show()
+        self.player = player
+        self.game = game
+        self._layout()
+        self.list.x = self.rect.x + 24
+        self.list.y = self.rect.bottom - 66
+        self.list.width = self.rect.width - 48
+        self.list.index = 0
+
     def handle_event(self, event):
         if not self.is_active:
             return None
-            
-        # 键盘控制
-        if event.type == pygame.KEYDOWN:
-            if event.key in [pygame.K_UP, pygame.K_w]:
-                self.selected_index = (self.selected_index - 1) % len(self.options)
-                resource_manager.play_sound("menu_move")
-            elif event.key in [pygame.K_DOWN, pygame.K_s]:
-                self.selected_index = (self.selected_index + 1) % len(self.options)
-                resource_manager.play_sound("menu_move")
-            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
-                resource_manager.play_sound("menu_select")
-                return self._handle_selection(self.selected_index)
-                
-        # 鼠标控制
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    resource_manager.play_sound("menu_select")
-                    return self._handle_selection(i)
-                    
-        # 更新鼠标悬停状态
-        elif event.type == pygame.MOUSEMOTION:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    if self.selected_index != i:
-                        self.selected_index = i
-                        resource_manager.play_sound("menu_move")
-                    break
-                    
-        return None
-        
-    def _handle_selection(self, index):
-        """处理选项选择"""
-        if index == 0:  # 继续游戏
-            self.hide()
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             return "continue"
-        elif index == 1:  # 保存游戏
-            return "save"
-        elif index == 2:  # 重新开始
-            return "restart"
-        elif index == 3:  # 返回主菜单
-            return "main_menu"
-        elif index == 4:  # 退出游戏
-            return "exit"
-        return None
-        
+        i = self.list.handle_event(event)
+        return self.ACTIONS[i] if i is not None else None
+
+    # ---------------- 渲染 ----------------
+
+    def _icon(self, path, size=32):
+        key = (path, size)
+        if key not in self._icon_cache:
+            try:
+                self._icon_cache[key] = pygame.transform.scale(
+                    resource_manager.load_image(path), (size, size))
+            except Exception:
+                self._icon_cache[key] = None
+        return self._icon_cache[key]
+
     def render(self):
         if not self.is_active:
             return
-            
-        self._create_overlay()
-        self._draw_menu_background()
-        
-        # 绘制标题
-        title = self.title_font.render("游戏暂停", True, self.title_color)
-        title_rect = title.get_rect(centerx=self.x + self.width//2, y=self.y + 20)
-        self.screen.blit(title, title_rect)
-        
-        # 清空并重新计算选项矩形
-        self.option_rects = []
-        
-        # 绘制选项
-        for i, option in enumerate(self.options):
-            color = self.hover_color if i == self.selected_index else self.text_color
-            text = self.option_font.render(option, True, color)
-            text_rect = text.get_rect(centerx=self.x + self.width//2,
-                                    y=self.y + 100 + i * 50)
-            
-            # 绘制选中背景
-            if i == self.selected_index:
-                bg_rect = text_rect.inflate(20, 10)
-                pygame.draw.rect(self.screen, self.selected_color, bg_rect)
-                
-            self.screen.blit(text, text_rect)
-            self.option_rects.append(text_rect.inflate(20, 10))
+        dim(self.screen, 165)
+        draw_panel(self.screen, self.rect, PALETTE["panel"], PALETTE["line_bright"], 2)
+
+        title = render_text("暂 停", PALETTE["gold"], 36)
+        self.screen.blit(title, (self.rect.x + 28, self.rect.y + 16))
+
+        if self.player and self.game:
+            info = (f"存活 {int(self.game.game_time // 60):02d}:{int(self.game.game_time % 60):02d}"
+                    f"    等级 {self.player.level}    击杀 {self.game.kill_num}")
+            t = render_text(info, PALETTE["text_dim"], 24, shadow=False)
+            self.screen.blit(t, t.get_rect(right=self.rect.right - 28, top=self.rect.y + 26))
+
+        split_x = self.rect.x + int(self.rect.width * 0.53)
+        pygame.draw.line(self.screen, PALETTE["line"],
+                         (split_x, self.rect.y + 74), (split_x, self.rect.bottom - 80), 1)
+
+        self._render_loadout(self.rect.x + 28, self.rect.y + 86)
+        y2 = self._render_stats(split_x + 26, self.rect.y + 86)
+        self._render_run_info(split_x + 26, y2 + 10,
+                              self.rect.right - 30 - (split_x + 26))
+
+        self.list.render(self.screen)
+
+    def _render_loadout(self, x, y):
+        if not self.player:
+            return
+        mgr = self.game.upgrade_manager if self.game else None
+        w = int(self.rect.width * 0.53) - 52
+
+        head = render_text("武器", PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (x, y))
+        y += 34
+
+        for i in range(3):
+            row = pygame.Rect(x, y, w, 40)
+            draw_panel(self.screen, row, PALETTE["panel_light"], PALETTE["line"], 1)
+            weapon = self.player.weapons[i] if i < len(self.player.weapons) else None
+            if weapon:
+                icon = self._icon(weapon.icon_path, 28) if weapon.icon_path else None
+                if icon:
+                    self.screen.blit(icon, icon.get_rect(center=(row.x + 24, row.centery)))
+                name = render_text(weapon.name, PALETTE["text"], 24, shadow=False)
+                self.screen.blit(name, (row.x + 48, row.centery - 14))
+
+                # 从右往左排：等级 → 元素标签，量好宽度再放，避免叠字
+                lv = render_text(f"Lv.{weapon.level}", PALETTE["gold"], 24, shadow=False)
+                lv_rect = lv.get_rect(right=row.right - 12, centery=row.centery)
+                self.screen.blit(lv, lv_rect)
+                if weapon.element:
+                    from .elements import element_color, element_name
+                    tag = render_text(element_name(weapon.element),
+                                      element_color(weapon.element), 24, shadow=False)
+                    self.screen.blit(tag, tag.get_rect(right=lv_rect.left - 12,
+                                                       centery=row.centery))
+            else:
+                empty = render_text("— 空 —", PALETTE["text_dim"], 24, shadow=False)
+                self.screen.blit(empty, empty.get_rect(center=row.center))
+            y += 46
+
+        y += 14
+        head = render_text("被动", PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (x, y))
+        y += 34
+
+        passives = list(self.player.passives.keys())
+        for i in range(3):
+            row = pygame.Rect(x, y, w, 40)
+            draw_panel(self.screen, row, PALETTE["panel_light"], PALETTE["line"], 1)
+            if i < len(passives):
+                key = passives[i]
+                upgrade = mgr.passive_upgrades.get(key) if mgr else None
+                level = self.player.passive_levels.get(key, 1)
+                icon = None
+                if upgrade and level <= len(upgrade.levels):
+                    icon = upgrade.levels[level - 1].icon
+                if icon:
+                    self.screen.blit(pygame.transform.scale(icon, (28, 28)),
+                                     (row.x + 10, row.centery - 14))
+                name = render_text(upgrade.name if upgrade else key, PALETTE["text"], 24,
+                                   shadow=False)
+                self.screen.blit(name, (row.x + 48, row.centery - 14))
+                lv = render_text(f"Lv.{level}", PALETTE["gold"], 24, shadow=False)
+                self.screen.blit(lv, lv.get_rect(right=row.right - 12, centery=row.centery))
+            else:
+                empty = render_text("— 空 —", PALETTE["text_dim"], 24, shadow=False)
+                self.screen.blit(empty, empty.get_rect(center=row.center))
+            y += 46
+
+        y += 8
+        self._render_elements(x, y, w)
+
+    def _render_elements(self, x, y, width):
+        """当前武器带哪些元素、两两之间能触发什么反应。"""
+        from .elements import REACTIONS, element_color, element_name
+
+        elements = []
+        for weapon in self.player.weapons:
+            if weapon.element and weapon.element not in elements:
+                elements.append(weapon.element)
+
+        head = render_text("元素组合", PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (x, y))
+        y += 28
+
+        if not elements:
+            tip = render_text("纯物理，无元素", PALETTE["text_dim"], 24, shadow=False)
+            self.screen.blit(tip, (x, y))
+            return
+
+        row = x
+        for e in elements:
+            tag = render_text(element_name(e), element_color(e), 24, shadow=False)
+            self.screen.blit(tag, (row, y))
+            row += tag.get_width() + 10
+        y += 28
+
+        pairs = []
+        for i in range(len(elements)):
+            for j in range(i + 1, len(elements)):
+                reaction = REACTIONS.get(frozenset((elements[i], elements[j])))
+                if reaction:
+                    pairs.append((elements[i], elements[j], reaction))
+
+        if not pairs:
+            tip = render_text("再加一种元素就能触发反应", PALETTE["text_dim"], 24, shadow=False)
+            self.screen.blit(tip, (x, y))
+            return
+
+        for a, b, reaction in pairs[:3]:
+            text = render_text(f"{element_name(a)} + {element_name(b)} → {reaction['name']}",
+                               reaction["color"], 24, shadow=False)
+            self.screen.blit(text, (x, y))
+            y += 28
+
+    def _render_run_info(self, x, y, width):
+        """本局进度：金币、击杀、当前阶段、下一个精英/BOSS 还有多久。"""
+        if not self.game:
+            return
+        head = render_text("本局", PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (x, y))
+        y += 34
+
+        from .enemies.spawn_director import BOSS_FIRST, phase_at
+
+        manager = self.game.enemy_manager
+        t = self.game.game_time
+        rows = [
+            ("金币", str(self.player.coins), PALETTE["gold"]),
+            ("击杀", str(self.game.kill_num), PALETTE["text"]),
+            ("阶段", phase_at(t)["name"], PALETTE["text"]),
+        ]
+        next_elite = manager.director.next_elite - t
+        if next_elite > 0:
+            rows.append(("下个精英", f"{int(next_elite)} 秒后", (255, 210, 120)))
+        next_boss = manager.director.next_boss - t
+        if next_boss > 0 and t < BOSS_FIRST + 1:
+            rows.append(("首个 BOSS", f"{int(next_boss)} 秒后", (255, 140, 140)))
+
+        for label, value, color in rows:
+            name = render_text(label, PALETTE["text_dim"], 24, shadow=False)
+            self.screen.blit(name, (x, y))
+            val = render_text(value, color, 24, shadow=False)
+            self.screen.blit(val, val.get_rect(right=x + width - 12, top=y))
+            y += 30
+
+    def _render_stats(self, x, y):
+        if not self.player:
+            return y
+        head = render_text("属性（含被动加成）", PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (x, y))
+        y += 34
+
+        base = self.player.hero_config["base_stats"]
+        final = self.player.passive_manager.calculate_stats(base)
+        right = self.rect.right - 30
+
+        for key, label, fmt in self.STAT_ROWS:
+            b = base.get(key, 0)
+            f = final.get(key, 0)
+            name = render_text(label, PALETTE["text_dim"], 24, shadow=False)
+            self.screen.blit(name, (x, y))
+
+            if abs(f - b) < 1e-6:
+                value = render_text(self._fmt(f, fmt), PALETTE["text"], 24, shadow=False)
+                self.screen.blit(value, value.get_rect(right=right, top=y))
+            else:
+                delta = f - b
+                color = (140, 230, 150) if delta > 0 else (235, 130, 130)
+                value = render_text(f"{self._fmt(b, fmt)} → {self._fmt(f, fmt)}", color, 24,
+                                    shadow=False)
+                self.screen.blit(value, value.get_rect(right=right, top=y))
+            y += 28
+        return y
+
+    @staticmethod
+    def _fmt(value, kind):
+        if kind == "pct":
+            return f"{value * 100:.0f}%"
+        if kind == "per_s":
+            return f"{value:g}/秒"
+        if kind == "pct_bonus":
+            return f"+{(value - 1) * 100:.0f}%"
+        if kind == "float":
+            return f"{value:g}"
+        return f"{int(round(value))}"
+
 
 class GameOverMenu(Menu):
+    OPTIONS = ["重新开始", "返回主菜单", "退出游戏"]
+    ACTIONS = ["restart", "main_menu", "exit"]
+
     def __init__(self, screen):
         super().__init__(screen)
-        self.options = ["重新开始", "返回主菜单", "退出游戏"]
-        self.selected_index = 0
-        self.option_rects = []
-        
+        self.width, self.height = 420, 340
+        self._layout()
+        self.list = OptionList(self.OPTIONS, self.rect.x + 40, self.rect.y + 110,
+                               self.rect.width - 80, 54, 14)
+        self.stats = None
+
+    def show(self, stats=None):
+        super().show()
+        self._layout()
+        self.list.x = self.rect.x + 40
+        self.list.y = self.rect.y + 110
+        self.list.width = self.rect.width - 80
+        self.list.index = 0
+        self.stats = stats
+
     def update(self, mouse_pos):
-        """更新菜单状态
-        
-        Args:
-            mouse_pos: 鼠标位置
-        """
-        # 更新鼠标悬停状态
-        for i, rect in enumerate(self.option_rects):
-            if rect.collidepoint(mouse_pos):
-                if self.selected_index != i:
-                    self.selected_index = i
-                    resource_manager.play_sound("menu_move")
-                break
-        
+        pass
+
     def handle_event(self, event):
         if not self.is_active:
             return None
-            
-        # 键盘控制
-        if event.type == pygame.KEYDOWN:
-            if event.key in [pygame.K_UP, pygame.K_w]:
-                self.selected_index = (self.selected_index - 1) % len(self.options)
-                resource_manager.play_sound("menu_move")
-            elif event.key in [pygame.K_DOWN, pygame.K_s]:
-                self.selected_index = (self.selected_index + 1) % len(self.options)
-                resource_manager.play_sound("menu_move")
-            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
-                resource_manager.play_sound("menu_select")
-                return self._handle_selection(self.selected_index)
-                
-        # 鼠标控制
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    resource_manager.play_sound("menu_select")
-                    return self._handle_selection(i)
-                    
-        return None
-        
-    def _handle_selection(self, index):
-        """处理选项选择"""
-        if index == 0:  # 重新开始
-            return "restart"
-        elif index == 1:  # 返回主菜单
-            return "main_menu"
-        elif index == 2:  # 退出游戏
-            return "exit"
-        return None
-        
+        i = self.list.handle_event(event)
+        return self.ACTIONS[i] if i is not None else None
+
     def render(self):
         if not self.is_active:
             return
-            
-        self._create_overlay()
-        self._draw_menu_background()
-        
-        # 绘制标题
-        title = self.title_font.render("游戏结束", True, self.title_color)
-        title_rect = title.get_rect(centerx=self.x + self.width//2, y=self.y + 20)
-        self.screen.blit(title, title_rect)
-        
-        # 清空并重新计算选项矩形
-        self.option_rects = []
-        
-        # 绘制选项
-        for i, option in enumerate(self.options):
-            color = self.hover_color if i == self.selected_index else self.text_color
-            text = self.option_font.render(option, True, color)
-            text_rect = text.get_rect(centerx=self.x + self.width//2,
-                                    y=self.y + 100 + i * 50)
-            
-            # 绘制选中背景
-            if i == self.selected_index:
-                bg_rect = text_rect.inflate(20, 10)
-                pygame.draw.rect(self.screen, self.selected_color, bg_rect)
-                
-            self.screen.blit(text, text_rect)
-            self.option_rects.append(text_rect.inflate(20, 10))
+        dim(self.screen, 170)
+        draw_panel(self.screen, self.rect, PALETTE["panel"], PALETTE["hp"], 2)
+        t = render_text("你 挂 了", PALETTE["hp"], 36)
+        self.screen.blit(t, t.get_rect(centerx=self.rect.centerx, top=self.rect.top + 18))
+        if self.stats:
+            info = render_text(self.stats, PALETTE["text_dim"], 24)
+            self.screen.blit(info, info.get_rect(centerx=self.rect.centerx, top=self.rect.top + 66))
+        self.list.render(self.screen)
+
 
 class UpgradeMenu(Menu):
+    """升级三选一。卡片高度按可用空间算，不再溢出面板。"""
+
     def __init__(self, screen):
         super().__init__(screen)
+        self.width = min(900, screen.get_width() - 120)
+        self.height = min(560, screen.get_height() - 100)
+        self._layout()
         self.options = []
-        self.selected_index = 0
-        self.option_rects = []
         self.player = None
-        self.game = None  # 添加对Game实例的引用
-        
-        # 修改菜单样式
-        self.width = 800
-        self.height = 500
-        self.x = (screen.get_width() - self.width) // 2
-        self.y = (screen.get_height() - self.height) // 2
-        
-        # 添加特殊颜色
-        self.weapon_color = (255, 100, 100)  # 红色
-        self.passive_color = (100, 255, 100)  # 绿色
-        self.effect_color = (200, 200, 100)   # 黄色
-        self.level_color = (100, 200, 255)    # 蓝色
-        
+        self.game = None
+        self.index = 0
+        self.rerolls = 0
+        self.reroll_base = 20
+        self.reroll_step = 10
+
     def show(self, player, game):
-        """显示升级菜单并重置玩家移动状态
-        
-        Args:
-            player: Player实例
-            game: Game实例
-        """
         self.is_active = True
         self.player = player
         self.game = game
-        # 重置玩家的移动状态
-        self.player.movement.moving = {'up': False, 'down': False, 'left': False, 'right': False}
-        self.player.movement.direction.x = 0
-        self.player.movement.direction.y = 0
-        
-        # 从Game的upgrade_manager获取可用的升级选项
-        self.options = self.game.upgrade_manager.get_random_upgrades(player)
-        self.selected_index = 0
-        
+        if player:
+            player.movement.moving = {"up": False, "down": False, "left": False, "right": False}
+            player.movement.direction.x = 0
+            player.movement.direction.y = 0
+        self.options = game.upgrade_manager.get_random_upgrades(player)
+        self.index = 0
+        self.rerolls = 0
+
     def hide(self):
-        """隐藏菜单"""
         super().hide()
         if self.player:
-            # 确保在关闭菜单时重置移动状态
-            self.player.movement.moving = {'up': False, 'down': False, 'left': False, 'right': False}
+            self.player.movement.moving = {"up": False, "down": False, "left": False, "right": False}
             self.player.movement.direction.x = 0
             self.player.movement.direction.y = 0
-        
+
+    def reroll_cost(self):
+        return min(60, self.reroll_base + self.reroll_step * self.rerolls)
+
+    def try_reroll(self):
+        """花金币重掷一次三选一。金币唯一的用途。"""
+        if not self.player or not self.game:
+            return False
+        cost = self.reroll_cost()
+        if self.player.coins < cost:
+            resource_manager.play_sound("menu_move")
+            return False
+        self.player.coins -= cost
+        self.rerolls += 1
+        self.options = self.game.upgrade_manager.get_random_upgrades(self.player)
+        self.index = 0
+        resource_manager.play_sound("menu_select")
+        return True
+
+    def _render_reroll_hint(self):
+        if not self.player:
+            return
+        cost = self.reroll_cost()
+        enough = self.player.coins >= cost
+        color = PALETTE["gold"] if enough else PALETTE["text_dim"]
+        icon = pygame.transform.scale(
+            resource_manager.load_image("images/ui/icons/coin.png"), (20, 20))
+        text = render_text(f"重掷 {cost}  [{self.player.coins} 金币]   按 R",
+                           color if enough else (150, 120, 120), 24, shadow=False)
+        total = icon.get_width() + 6 + text.get_width()
+        x = self.rect.centerx - total // 2
+        y = self.rect.bottom - 34
+        self.screen.blit(icon, (x, y))
+        self.screen.blit(text, (x + icon.get_width() + 6, y - 2))
+
+    def _card_rects(self):
+        top = self.rect.y + 78
+        bottom = self.rect.bottom - 46
+        n = max(1, len(self.options))
+        gap = 10
+        h = (bottom - top - gap * (n - 1)) // n
+        return [pygame.Rect(self.rect.x + 18, top + i * (h + gap),
+                            self.rect.width - 36, h) for i in range(n)]
+
     def handle_event(self, event):
-        if not self.is_active:
+        if not self.is_active or not self.options:
             return None
-            
-        # 键盘控制
+        cards = self._card_rects()
         if event.type == pygame.KEYDOWN:
-            if event.key in [pygame.K_UP, pygame.K_w]:
-                self.selected_index = (self.selected_index - 1) % len(self.options)
-            elif event.key in [pygame.K_DOWN, pygame.K_s]:
-                self.selected_index = (self.selected_index + 1) % len(self.options)
-            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
-                selected_upgrade = self.options[self.selected_index]
-                self.hide()
-                return selected_upgrade
-                
-        # 鼠标控制
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    selected_upgrade = self.options[i]
-                    self.hide()
-                    return selected_upgrade
-                    
-        # 更新鼠标悬停状态
+            if event.key in (pygame.K_UP, pygame.K_w):
+                self.index = (self.index - 1) % len(self.options)
+                resource_manager.play_sound("menu_move")
+            elif event.key in (pygame.K_DOWN, pygame.K_s):
+                self.index = (self.index + 1) % len(self.options)
+                resource_manager.play_sound("menu_move")
+            elif event.key == pygame.K_r:
+                self.try_reroll()
+            elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                resource_manager.play_sound("menu_select")
+                return self.options[self.index]
         elif event.type == pygame.MOUSEMOTION:
-            mouse_pos = pygame.mouse.get_pos()
-            for i, rect in enumerate(self.option_rects):
-                if rect.collidepoint(mouse_pos):
-                    self.selected_index = i
+            for i, r in enumerate(cards):
+                if r.collidepoint(event.pos):
+                    if self.index != i:
+                        resource_manager.play_sound("menu_move")
+                    self.index = i
                     break
-                    
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, r in enumerate(cards):
+                if r.collidepoint(event.pos):
+                    self.index = i
+                    resource_manager.play_sound("menu_select")
+                    return self.options[i]
         return None
-        
+
     def render(self):
         if not self.is_active:
             return
-            
-        self._create_overlay()
-        self._draw_menu_background()
-        
-        # 绘制标题
-        title = self.title_font.render("选择升级", True, self.title_color)
-        title_rect = title.get_rect(centerx=self.x + self.width//2, y=self.y + 20)
-        self.screen.blit(title, title_rect)
-        
-        # 清空并重新计算选项矩形
-        self.option_rects = []
-        
-        # 绘制选项
-        for i, upgrade in enumerate(self.options):
-            # 选项背景
-            option_height = 140  # 增加高度以容纳更多信息
-            option_y = self.y + 90 + i * (option_height + 10)
-            option_rect = pygame.Rect(self.x + 10, option_y, self.width - 20, option_height)
-            
-            # 绘制选中/悬停背景
-            if i == self.selected_index:
-                pygame.draw.rect(self.screen, self.selected_color, option_rect)
-                pygame.draw.rect(self.screen, self.title_color, option_rect, 2)
-            else:
-                pygame.draw.rect(self.screen, (40, 40, 40), option_rect)
-            
-            # 绘制图标背景和边框
-            icon_bg_rect = pygame.Rect(self.x + 20, option_y + 10, 64, 64)
-            pygame.draw.rect(self.screen, (50, 50, 50), icon_bg_rect)
-            pygame.draw.rect(self.screen, self.border_color, icon_bg_rect, 1)
-            
-            # 绘制图标（如果有）
-            if upgrade.icon:
-                icon_rect = upgrade.icon.get_rect(center=icon_bg_rect.center)
-                self.screen.blit(upgrade.icon, icon_rect)
-            
-            # 绘制选项名称和等级
-            name_color = self.weapon_color if isinstance(upgrade, WeaponUpgradeLevel) else self.passive_color
-            if i == self.selected_index:
-                name_color = self.hover_color
-                
-            # 获取升级类型和当前等级
-            upgrade_type = "武器" if isinstance(upgrade, WeaponUpgradeLevel) else "被动"
-            level_text = f"等级 {upgrade.level}"
-            
-            # 绘制名称和等级
-            name = self.option_font.render(f"{upgrade_type}: {upgrade.name}", True, name_color)
-            level = self.desc_font.render(level_text, True, self.level_color)
-            self.screen.blit(name, (self.x + 100, option_y + 15))
-            self.screen.blit(level, (self.x + 100, option_y + 45))
-            
-            # 绘制效果描述
-            desc = self.desc_font.render(upgrade.description, True, self.text_color)
-            self.screen.blit(desc, (self.x + 100, option_y + 70))
-            
-            # 绘制具体效果变化
-            effects_text = []
-            for stat, value in upgrade.effects.items():
-                if isinstance(value, dict):
-                    if 'multiply' in value:
-                        effects_text.append(f"{stat}: x{value['multiply']}")
-                    elif 'add' in value:
-                        effects_text.append(f"{stat}: +{value['add']}")
-                else:
-                    effects_text.append(f"{stat}: {value}")
-                    
-            effects = self.desc_font.render("效果: " + ", ".join(effects_text), True, self.effect_color)
-            self.screen.blit(effects, (self.x + 100, option_y + 95))
-            
-            # 保存选项矩形
-            self.option_rects.append(option_rect) 
+        dim(self.screen, 165)
+        draw_panel(self.screen, self.rect, PALETTE["panel"], PALETTE["line_bright"], 2)
+        t = render_text(f"升级！选择一项  (Lv.{self.player.level if self.player else 1})",
+                        PALETTE["gold"], 36)
+        self.screen.blit(t, t.get_rect(centerx=self.rect.centerx, top=self.rect.top + 18))
+
+        for i, (upgrade, card) in enumerate(zip(self.options, self._card_rects())):
+            selected = i == self.index
+            is_weapon = isinstance(upgrade, WeaponUpgradeLevel)
+            accent = PALETTE["fire"] if is_weapon else PALETTE["exp"]
+            fill = PALETTE["line"] if selected else PALETTE["panel_light"]
+            draw_panel(self.screen, card, fill, PALETTE["gold"] if selected else PALETTE["line"], 2)
+
+            # 图标
+            icon_box = pygame.Rect(card.x + 14, card.y + (card.height - 64) // 2, 64, 64)
+            draw_panel(self.screen, icon_box, PALETTE["ink"], accent, 2)
+            if getattr(upgrade, "icon", None):
+                icon = pygame.transform.scale(upgrade.icon, (56, 56))
+                self.screen.blit(icon, icon.get_rect(center=icon_box.center))
+
+            x = icon_box.right + 16
+            kind = "武器" if is_weapon else "被动"
+            name = render_text(f"{kind} · {upgrade.name}", accent, 30)
+            self.screen.blit(name, (x, card.y + 12))
+
+            lv = render_text(f"Lv.{upgrade.level}", PALETTE["gold"], 24, shadow=False)
+            self.screen.blit(lv, (x, card.y + 50))
+
+            desc = render_text(upgrade.description, PALETTE["text"], 24, shadow=False)
+            self.screen.blit(desc, (x + lv.get_width() + 12, card.y + 50))
+
+            effects = "  ".join(_fmt_effect(k, v) for k, v in list(upgrade.effects.items())[:3])
+            eff = render_text(effects, PALETTE["text_dim"], 24, shadow=False)
+            self.screen.blit(eff, (x, card.y + 82))
+
+        self._render_reroll_hint()

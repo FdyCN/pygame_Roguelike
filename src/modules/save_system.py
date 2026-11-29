@@ -2,14 +2,14 @@ import os
 import json
 import pygame
 from datetime import datetime
-import pickle
 
 class SaveSystem:
     def __init__(self):
         # 创建存档目录
-        self.save_dir = "saves"
-        if not os.path.exists(self.save_dir):
-            os.makedirs(self.save_dir)
+        # 存档放仓库根目录，跟启动时的工作目录无关
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.save_dir = os.path.join(root, "saves")
+        os.makedirs(self.save_dir, exist_ok=True)
             
     def save_game(self, slot_id, game_state, screen):
         """
@@ -27,7 +27,9 @@ class SaveSystem:
         # 创建存档数据
         # TODO: refactor, 存档读档似乎没有需求。
         save_data = {
+            'version': 2,
             'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'map_id': getattr(game_state, 'current_map', None),
             'player_data': {
                 'health': game_state.player.health,
                 'max_health': game_state.player.max_health,
@@ -62,7 +64,7 @@ class SaveSystem:
             },
             'enemies_data': [
                 {
-                    'type': enemy.__class__.__name__,
+                    'type': enemy.type,
                     'health': enemy.health,
                     'x': enemy.rect.x,
                     'y': enemy.rect.y

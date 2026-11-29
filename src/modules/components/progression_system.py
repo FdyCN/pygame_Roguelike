@@ -22,8 +22,8 @@ class ProgressionSystem(Component):
         # 经验和等级
         self.level = 1
         self.experience = 0
-        self.exp_to_next_level = 100
-        self.exp_growth_rate = 1.2  # 每级经验值增长率
+        self.exp_to_next_level = 60
+        self.exp_growth_rate = 1.16  # 每级经验值增长率
         
         # 经验值倍率
         self.base_exp_multiplier = base_exp_multiplier

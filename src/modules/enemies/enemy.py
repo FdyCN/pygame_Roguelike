@@ -1,450 +1,400 @@
-import pygame
 import math
-from ..resource_manager import resource_manager
-from ..utils import create_outlined_sprite
-from abc import ABC, abstractmethod
-from .enemy_config import get_enemy_config
 
-class Enemy(pygame.sprite.Sprite, ABC):
-    def __init__(self, x, y, enemy_type, difficulty="normal", level=1, scale=None):
+import pygame
+
+from ..resource_manager import resource_manager
+from ..effects import fx
+from ..utils import PALETTE, create_outlined_sprite, get_shadow
+from .enemy_config import get_enemy_config, skinned_animations
+
+# 同一类型 + 同一缩放的帧只做一份，所有实例共享（避免 300 个敌人各持一份 Surface）
+_FRAME_CACHE = {}
+# 状态光晕缓存
+_GLOW_CACHE = {}
+# 受击白闪的透明度档位（0 = 不闪）
+FLASH_LEVELS = (0, 70, 110, 140)
+
+
+def _silhouette(surface, alpha):
+    """把一帧做成纯白剪影，alpha 控制强度。"""
+    mask = pygame.mask.from_surface(surface)
+    return mask.to_surface(setcolor=(255, 255, 255, alpha), unsetcolor=(0, 0, 0, 0))
+
+
+def _get_frames(enemy_type, scale, animations, element=None):
+    key = (enemy_type, element, round(scale, 3))
+    if key in _FRAME_CACHE:
+        return _FRAME_CACHE[key]
+
+    packed = {}
+    for name, anim in animations.items():
+        right, left = [], []
+        mask_r, mask_l = [], []
+        sil_r, sil_l = [], []
+        for f in anim.frames:
+            w = max(1, int(f.get_width() * scale))
+            h = max(1, int(f.get_height() * scale))
+            scaled = pygame.transform.scale(f, (w, h)) if (w, h) != f.get_size() else f
+            # PixelFrog 原包的敌人精灵**本身朝左**（眼睛在身体左半边，已用像素重心核对过）。
+            # 所以「朝右」要用翻转后的图，别搞反——搞反了就是怪倒着跑。
+            flip = pygame.transform.flip(scaled, True, False)
+            right.append(flip)
+            left.append(scaled)
+            mask_r.append(pygame.mask.from_surface(flip))
+            mask_l.append(pygame.mask.from_surface(scaled))
+            # 受击白闪：预先烘好 4 档白色剪影，运行时只 blit
+            sil_r.append([_silhouette(flip, a) for a in FLASH_LEVELS])
+            sil_l.append([_silhouette(scaled, a) for a in FLASH_LEVELS])
+        packed[name] = {"R": right, "L": left, "MR": mask_r, "ML": mask_l,
+                        "SR": sil_r, "SL": sil_l,
+                        "dur": anim.frame_duration}
+    _FRAME_CACHE[key] = packed
+    return packed
+
+
+def _get_glow(color, size):
+    key = (color, size)
+    if key in _GLOW_CACHE:
+        return _GLOW_CACHE[key]
+    w, h = size
+    surf = pygame.Surface((w, h), pygame.SRCALPHA)
+    steps = 6
+    for i in range(steps, 0, -1):
+        alpha = int(70 * (i / steps) ** 2)
+        rw = int(w * i / steps)
+        rh = int(h * i / steps)
+        layer = pygame.Surface((rw, rh), pygame.SRCALPHA)
+        pygame.draw.ellipse(layer, color + (alpha,), (0, 0, rw, rh))
+        surf.blit(layer, ((w - rw) // 2, (h - rh) // 2))
+    _GLOW_CACHE[key] = surf
+    return surf
+
+
+class Enemy(pygame.sprite.Sprite):
+    """敌人基类：贴图、状态效果、血条、受伤表现都在这里。
+
+    子类只需要覆盖 attack()，不需要再写一份 load_animations()。
+    """
+
+    def __init__(self, x, y, enemy_type, difficulty="normal", level=1, scale=None,
+                 element=None):
         super().__init__()
-        
-        # 设置敌人类型
+
         self.type = enemy_type
-        
-        # 从配置获取敌人属性
+        self.element = element          # 这个敌人的元素属性（抗同元素伤害）
+        self.element_mark = None        # 玩家挂上的元素标记
+        self.element_timer = 0.0
+        self.reaction_cooldown = 0.0
         self.config = get_enemy_config(enemy_type, difficulty, level)
-        
-        # 设置基本属性
+
         self.health = self.config["health"]
         self.max_health = self.config["health"]
         self.damage = self.config["damage"]
         self.speed = self.config["speed"]
+        self.base_speed = self.speed
         self.score_value = self.config["score_value"]
-        
-        # 设置缩放因子
-        self.scale = scale if scale is not None else self.config.get("scale", 2.0)
-        
-        # 动画相关
-        self.animations = {}  # 子类需要设置具体动画
-        self.current_animation = 'idle'
-        
-        # 设置敌人在世界坐标系中的位置
-        self.rect = pygame.Rect(x, y, 44 * self.scale, 30 * self.scale)  # 根据缩放调整碰撞箱大小
-        
-        # 存活状态
+        self.elite = self.config.get("elite", False)
+        self.scale = scale if scale is not None else self.config.get("scale", 1.0)
+
+        animations = skinned_animations(self.config["animations"], element)
+        self.animations = resource_manager.load_animation_set(animations)
+        self.frames = _get_frames(enemy_type, self.scale, self.animations, element)
+
+        self.current_animation = "appear" if "appear" in self.frames else "idle"
+        self.anim_timer = 0.0
+        self.anim_index = 0
+        self.facing_right = False
+
+        fw, fh = self.config.get("frame", (32, 32))
+        self.rect = pygame.Rect(0, 0, int(fw * self.scale), int(fh * self.scale))
+        self.rect.center = (int(x), int(y))
+
         self._alive = True
-        
-        # 攻击冷却
-        self.attack_cooldown = 0
-        self.attack_cooldown_time = self.config.get("attack_cooldown", 0.5)  # 攻击冷却时间（秒）
+        self.spawn_anim_left = 0.0
+        if self.current_animation == "appear":
+            anim = self.animations["appear"]
+            self.spawn_anim_left = anim.frame_duration * len(anim.frames)
+
+        self.attack_cooldown = 0.0
+        self.attack_cooldown_time = self.config.get("attack_cooldown", 0.5)
         self.has_damaged_player = False
-        
-        # 动画状态
-        self.hurt_timer = 0
-        self.hurt_duration = 0.2
-        
-        # 朝向
-        self.facing_right = True
-        
-        # 无敌时间相关
+
+        self.hurt_timer = 0.0
+        self.hurt_duration = 0.18
+
         self.invincible = False
-        self.invincible_timer = 0
-        self.invincible_duration = 0.15  # 受伤后的无敌时间（秒）
-        
-        # 状态效果系统
-        self.status_effects = {}  # 格式: {'burn': {...}, 'slow': {...}}
-        self.original_speed = self.speed  # 保存原始速度值
-        
-        # 特效相关
-        self.burn_flash_timer = 0.0  # 燃烧闪烁计时器
-        self.burn_flash_duration = 0.15  # 燃烧闪烁持续时间
-        
-        # 轮廓相关
+        self.invincible_timer = 0.0
+        self.invincible_duration = 0.12
+
+        self.status_effects = {}
+        self.original_speed = self.speed
+
+        self.burn_flash_timer = 0.0
+        self.burn_flash_duration = 0.15
+
+        self.flash = 0.0
+
         self.show_outline = False
-        self.outline_color = (0, 255, 0)  # 默认绿色轮廓
+        self.outline_color = (0, 255, 0)
         self.outline_thickness = 1
-        
-        # 创建遮罩
-        self.mask = None
-        
-    @abstractmethod
-    def load_animations(self):
-        """加载敌人的动画，子类必须实现"""
-        pass
-        
+
+        self.image = self.frames[self.current_animation]["R"][0]
+        self.mask = self.frames[self.current_animation]["MR"][0]
+
+    # ---------------- 状态效果 ----------------
+
     def apply_burn_effect(self, damage_per_second, duration):
-        """
-        应用燃烧效果，导致敌人持续受到伤害
-        
-        Args:
-            damage_per_second: 每秒造成的伤害值
-            duration: 效果持续时间（秒）
-        """
-        # 如果已有燃烧效果，延长持续时间而不是重置
-        if 'burn' in self.status_effects:
-            self.status_effects['burn']['duration'] = max(
-                self.status_effects['burn']['duration'],
-                duration
-            )
-            # 更新伤害值为较高者
-            self.status_effects['burn']['damage_per_sec'] = max(
-                self.status_effects['burn']['damage_per_sec'],
-                damage_per_second
-            )
+        eff = self.status_effects.get("burn")
+        if eff:
+            eff["duration"] = max(eff["duration"], duration)
+            eff["damage_per_sec"] = max(eff["damage_per_sec"], damage_per_second)
         else:
-            self.status_effects['burn'] = {
-                'duration': duration,
-                'damage_per_sec': damage_per_second,
-                'timer': 0.0,  # 用于计时何时造成伤害
-                'total_timer': 0.0  # 总计时器
+            self.status_effects["burn"] = {
+                "duration": duration,
+                "damage_per_sec": damage_per_second,
+                "timer": 0.0,
+                "total_timer": 0.0,
             }
-            
+
+    def apply_poison_effect(self, damage_per_second, duration):
+        eff = self.status_effects.get("poison")
+        if eff:
+            eff["duration"] = max(eff["duration"], duration)
+            eff["damage_per_sec"] = max(eff["damage_per_sec"], damage_per_second)
+        else:
+            self.status_effects["poison"] = {
+                "duration": duration,
+                "damage_per_sec": damage_per_second,
+                "timer": 0.0,
+                "total_timer": 0.0,
+            }
+
     def apply_slow_effect(self, slow_percent, duration):
-        """
-        应用减速效果，降低敌人移动速度
-        
-        Args:
-            slow_percent: 减速百分比（0.0-1.0）
-            duration: 效果持续时间（秒）
-        """
-        # 如果已有减速效果，选择较强的减速效果和较长的持续时间
-        if 'slow' in self.status_effects:
-            self.status_effects['slow']['duration'] = max(
-                self.status_effects['slow']['duration'],
-                duration
-            )
-            if slow_percent > self.status_effects['slow']['slow_percent']:
-                self.status_effects['slow']['slow_percent'] = slow_percent
-                # 更新减速值
-                self.speed = self.original_speed * (1 - slow_percent)
+        eff = self.status_effects.get("slow")
+        if eff:
+            eff["duration"] = max(eff["duration"], duration)
+            if slow_percent > eff["slow_percent"]:
+                eff["slow_percent"] = slow_percent
+                self.speed = self.base_speed * (1 - slow_percent)
         else:
-            # 只有在未减速状态才保存原始速度
-            self.original_speed = self.speed
-            
-            self.status_effects['slow'] = {
-                'duration': duration,
-                'slow_percent': slow_percent,
-                'timer': 0.0  # 总计时器
+            self.status_effects["slow"] = {
+                "duration": duration,
+                "slow_percent": slow_percent,
+                "timer": 0.0,
             }
-            # 立即应用减速
-            self.speed = self.original_speed * (1 - slow_percent)
-            
+            self.speed = self.base_speed * (1 - slow_percent)
+
     def update_status_effects(self, dt):
-        """
-        更新所有状态效果
-        
-        Args:
-            dt: 时间增量（秒）
-        """
-        # 更新燃烧闪烁计时器
+        if self.flash > 0:
+            self.flash = max(0.0, self.flash - dt)
+
         if self.burn_flash_timer > 0:
-            self.burn_flash_timer -= dt
-            if self.burn_flash_timer <= 0:
-                self.burn_flash_timer = 0
-        
-        # 处理燃烧效果
-        if 'burn' in self.status_effects:
-            effect = self.status_effects['burn']
-            effect['total_timer'] += dt
-            effect['timer'] += dt
-            
-            # 每0.5秒造成一次伤害
-            if effect['timer'] >= 0.5:
-                damage = effect['damage_per_sec'] * 0.5
-                self.health -= damage  # 直接扣除生命值，不触发无敌状态
-                effect['timer'] = 0.0
-                
-                # 触发燃烧闪烁效果
+            self.burn_flash_timer = max(0.0, self.burn_flash_timer - dt)
+
+        if "burn" in self.status_effects:
+            eff = self.status_effects["burn"]
+            eff["total_timer"] += dt
+            eff["timer"] += dt
+            if eff["timer"] >= 0.5:
+                self.health -= eff["damage_per_sec"] * 0.5
+                eff["timer"] = 0.0
                 self.burn_flash_timer = self.burn_flash_duration
-                
-                # 检查敌人是否死亡
-                if self.health <= 0:
-                    # 标记敌人为死亡状态
-                    self._alive = False
-                    # 播放死亡音效
-                    resource_manager.play_sound("enemy_death")
-                    # 注意：实际移除敌人的操作是在EnemyManager中进行的
-                
-            # 检查是否结束
-            if effect['total_timer'] >= effect['duration']:
-                del self.status_effects['burn']
-        
-        # 处理减速效果
-        if 'slow' in self.status_effects:
-            effect = self.status_effects['slow']
-            effect['timer'] += dt
-            
-            # 检查是否结束
-            if effect['timer'] >= effect['duration']:
-                # 恢复速度
-                self.speed = self.original_speed
-                del self.status_effects['slow']
-        
-    def attack(self, player, dt):
-        """
-        敌人默认使用近战碰撞攻击
-        
-        Args:
-            player: 攻击目标（玩家）
-            dt: 时间增量
-            
-        Returns:
-            bool: 攻击是否命中
-        """
-        return self.melee_attack(player) 
-        
+                if self.health <= 0 and self._alive:
+                    self.die()
+            if eff["total_timer"] >= eff["duration"]:
+                del self.status_effects["burn"]
+
+        if "poison" in self.status_effects:
+            eff = self.status_effects["poison"]
+            eff["total_timer"] += dt
+            eff["timer"] += dt
+            if eff["timer"] >= 0.5:
+                self.health -= eff["damage_per_sec"] * 0.5
+                eff["timer"] = 0.0
+                if self.health <= 0 and self._alive:
+                    self.die()
+            if eff["total_timer"] >= eff["duration"]:
+                del self.status_effects["poison"]
+
+        if "slow" in self.status_effects:
+            eff = self.status_effects["slow"]
+            eff["timer"] += dt
+            if eff["timer"] >= eff["duration"]:
+                self.speed = self.base_speed
+                del self.status_effects["slow"]
+
+        # 元素标记 / 反应冷却
+        if self.element_timer > 0:
+            self.element_timer -= dt
+            if self.element_timer <= 0:
+                self.element_mark = None
+        if self.reaction_cooldown > 0:
+            self.reaction_cooldown = max(0.0, self.reaction_cooldown - dt)
+
+    # ---------------- 生命周期 ----------------
+
+    def die(self):
+        """统一的死亡入口：只标记，由 EnemyManager 统一收尸 + 掉落。"""
+        if not self._alive:
+            return
+        self._alive = False
+        resource_manager.play_sound("enemy_death")
+
+    def alive(self):
+        return self._alive and self.health > 0
+
+    def kill(self):
+        self._alive = False
+        super().kill()
+
+    # ---------------- 更新 ----------------
+
     def update(self, dt, player):
-        # 更新状态效果
         self.update_status_effects(dt)
-        
-        # 更新无敌状态
+
         if self.invincible:
             self.invincible_timer -= dt
             if self.invincible_timer <= 0:
                 self.invincible = False
-                self.invincible_timer = 0
-        
-        # 更新当前动画
-        if self.current_animation in self.animations:
-            self.animations[self.current_animation].update(dt)
-        
-        # 更新动画状态
+                self.invincible_timer = 0.0
+
+        if self.spawn_anim_left > 0:
+            self.spawn_anim_left -= dt
+            if self.spawn_anim_left <= 0:
+                self.set_animation("idle")
+
         if self.hurt_timer > 0:
             self.hurt_timer -= dt
             if self.hurt_timer <= 0:
-                self.current_animation = 'idle'
-                if self.current_animation in self.animations:
-                    self.animations[self.current_animation].reset()
-        
-        # 计算到玩家的方向（使用世界坐标）
-        dx = player.world_x - self.rect.x
-        dy = player.world_y - self.rect.y
-        distance = math.sqrt(dx * dx + dy * dy)
-        
-        # 更新朝向
-        self.facing_right = dx > 0
-        
-        if distance != 0:
-            # 标准化方向向量
-            dx = dx / distance
-            dy = dy / distance
-            
-            # 更新位置
-            self.rect.x += dx * self.speed * dt
-            self.rect.y += dy * self.speed * dt
-            
-            # 如果不在受伤状态，切换到行走动画
-            if self.hurt_timer <= 0:
-                if self.current_animation != 'walk':
-                    self.current_animation = 'walk'
-                    if self.current_animation in self.animations:
-                        self.animations[self.current_animation].reset()
-                
-        elif self.hurt_timer <= 0:
-            if self.current_animation != 'idle':
-                self.current_animation = 'idle'
-                if self.current_animation in self.animations:
-                    self.animations[self.current_animation].reset()
-                    
-        # 更新当前图像
+                self.set_animation("walk")
+
+        # 追击
+        if self.spawn_anim_left <= 0:
+            dx = player.world_x - self.rect.centerx
+            dy = player.world_y - self.rect.centery
+            dist = math.hypot(dx, dy)
+            if dist > 1:
+                self.facing_right = dx > 0
+                self.rect.x += int(dx / dist * self.speed * dt)
+                self.rect.y += int(dy / dist * self.speed * dt)
+                if self.hurt_timer <= 0:
+                    self.set_animation("walk")
+
+        self.update_animation(dt)
         self.update_image()
-            
+
+    def set_animation(self, name):
+        if name not in self.frames or name == self.current_animation:
+            return
+        self.current_animation = name
+        self.anim_index = 0
+        self.anim_timer = 0.0
+
+    def update_animation(self, dt):
+        if self.current_animation not in self.frames:
+            return
+        data = self.frames[self.current_animation]
+        frames = data["R"]
+        if len(frames) <= 1:
+            return
+        self.anim_timer += dt
+        while self.anim_timer >= data["dur"]:
+            self.anim_timer -= data["dur"]
+            self.anim_index = (self.anim_index + 1) % len(frames)
+
     def update_image(self):
-        """更新敌人的当前图像"""
-        if self.current_animation in self.animations:
-            current_frame = self.animations[self.current_animation].get_current_frame()
-            
-            # 缩放图像
-            original_size = current_frame.get_size()
-            new_size = (int(original_size[0] * self.scale), int(original_size[1] * self.scale))
-            current_frame = pygame.transform.scale(current_frame, new_size)
-            
-            # 总是翻转当前帧
-            current_frame = pygame.transform.flip(current_frame, True, False)
-            
-            # 根据朝向再次翻转图像
-            if not self.facing_right:
-                current_frame = pygame.transform.flip(current_frame, True, False)
-            
-            # 应用状态效果的视觉变化
-            modified_frame = current_frame.copy()
-            
-            # 创建遮罩以获取实际边缘和区域
-            mask = pygame.mask.from_surface(current_frame)
-            mask_outline = mask.outline()
-            
-            # 如果有减速效果
-            if 'slow' in self.status_effects:
-                # 创建与原图大小相同的透明表面
-                slow_effect = pygame.Surface(modified_frame.get_size(), pygame.SRCALPHA)
-                
-                # 为边缘添加蓝色光晕
-                if mask_outline:
-                    for point in mask_outline:
-                        # 绘制蓝色光晕点
-                        pygame.draw.circle(slow_effect, (0, 0, 200, 100), point, 3)
-                
-                # 为实际区域添加淡蓝色
-                mask_surface = mask.to_surface(setcolor=(0, 0, 100, 70), unsetcolor=(0, 0, 0, 0))
-                slow_effect.blit(mask_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
-                
-                # 叠加到原图
-                modified_frame.blit(slow_effect, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
-            
-            # 如果有燃烧闪烁效果
-            if self.burn_flash_timer > 0:
-                # 创建与原图大小相同的透明表面
-                fire_effect = pygame.Surface(modified_frame.get_size(), pygame.SRCALPHA)
-                
-                # 为边缘添加红色光晕
-                if mask_outline:
-                    for point in mask_outline:
-                        # 绘制红色/橙色光晕点
-                        pygame.draw.circle(fire_effect, (255, 100, 0, 150), point, 3)
-                
-                # 为实际区域添加淡红色
-                mask_surface = mask.to_surface(setcolor=(50, 0, 0, 50), unsetcolor=(0, 0, 0, 0))
-                fire_effect.blit(mask_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
-                
-                # 叠加到原图
-                modified_frame.blit(fire_effect, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
-            
-            self.image = modified_frame
-            
-            # 更新遮罩
-            self.mask = pygame.mask.from_surface(self.image)
-            
-    def toggle_outline(self, show=None, color=None, thickness=None):
-        """
-        切换是否显示轮廓
-        
-        Args:
-            show: 是否显示轮廓，None表示切换当前状态
-            color: 轮廓颜色，None表示使用当前颜色
-            thickness: 轮廓粗细，None表示使用当前粗细
-        """
-        if show is not None:
-            self.show_outline = show
-        else:
-            self.show_outline = not self.show_outline
-            
-        if color is not None:
-            self.outline_color = color
-            
-        if thickness is not None:
-            self.outline_thickness = thickness
-    
-    def render(self, screen, screen_x, screen_y):
-        # 创建一个临时的rect用于绘制
-        draw_rect = self.rect.copy()
-        draw_rect.x = screen_x
-        draw_rect.y = screen_y
-        
-        # 绘制敌人
-        if hasattr(self, 'image'):
-            if self.show_outline:
-                # 创建带轮廓的图像
-                outlined_image = create_outlined_sprite(
-                    self,
-                    outline_color=self.outline_color,
-                    outline_thickness=self.outline_thickness
-                )
-                screen.blit(outlined_image, draw_rect)
-            else:
-                screen.blit(self.image, draw_rect)
-        
-        # 绘制血条
-        health_bar_width = 32 * self.scale
-        health_bar_height = 5 * self.scale
-        health_ratio = self.health / self.max_health
-        
-        # 调整血条位置，使其位于敌人上方
-        bar_x = screen_x
-        bar_y = screen_y - 10 * self.scale
-        
-        pygame.draw.rect(screen, (255, 0, 0),  # 红色背景
-                        (bar_x, bar_y,
-                         health_bar_width, health_bar_height))
-        pygame.draw.rect(screen, (0, 255, 0),  # 绿色血条
-                        (bar_x, bar_y,
-                         health_bar_width * health_ratio, health_bar_height))
-        
-    def take_damage(self, amount):
-        """受到伤害
-        
-        Args:
-            amount: 伤害值
-            
-        Returns:
-            bool: 是否实际造成了伤害
-        """
-        # 如果处于无敌状态，不造成伤害
+        data = self.frames.get(self.current_animation)
+        if not data:
+            return
+        side = "R" if self.facing_right else "L"
+        idx = self.anim_index % len(data[side])
+        self.image = data[side][idx]
+        self.mask = data["M" + side][idx]
+
+    # ---------------- 伤害 ----------------
+
+    def take_damage(self, amount, crit=False, quiet=False):
+        """返回实际造成的伤害（0 表示没打中/无敌）。"""
         if self.invincible:
-            return False
-            
-        # 造成伤害
+            return 0
         self.health -= amount
-        
-        # 进入无敌状态
         self.invincible = True
         self.invincible_timer = self.invincible_duration
-        
-        # 切换到受伤动画
-        self.current_animation = 'hurt'
-        if self.current_animation in self.animations:
-            self.animations[self.current_animation].reset()
         self.hurt_timer = self.hurt_duration
-        
-        # 播放受伤音效
+        self.set_animation("hurt")
         resource_manager.play_sound("enemy_hit")
-        
-        return True
-        
-    def melee_attack(self, player):
-        """
-        近战碰撞攻击逻辑
-        
-        Args:
-            player: 攻击目标（玩家）
-            
-        Returns:
-            bool: 攻击是否命中
-        """
-        # 计算与玩家的距离
-        dx = self.rect.x - player.world_x
-        dy = self.rect.y - player.world_y
-        distance = (dx**2 + dy**2)**0.5
-        
-        # 如果在攻击范围内
-        if distance < self.rect.width / 2 + player.rect.width / 2:
-            player.take_damage(self.damage)
-            return True
-        return False
-        
-    def attack_player(self, player):
-        """
-        攻击玩家方法，调用子类实现的attack方法
-        保持向后兼容性
-        
-        Args:
-            player: 攻击目标（玩家）
-            
-        Returns:
-            bool: 攻击是否命中
-        """
-        # 使用一个很小的时间增量，保持现有行为一致
-        return self.attack(player, 0.016)  # 约等于60fps的时间增量
+        fx.hit_enemy(self, amount, crit, quiet=quiet)
+        if self.health <= 0:
+            self.die()
+        return amount
 
-    def kill(self):
-        """重写 kill 方法，确保正确处理存活状态"""
-        self._alive = False
-        super().kill()
-        
-    def alive(self):
-        """返回敌人是否存活
-        
-        Returns:
-            bool: 如果敌人还活着返回 True，否则返回 False
-        """
-        return self._alive and self.health > 0
+    def attack_player(self, player):
+        return self.attack(player, 0.016)
+
+    def attack(self, player, dt):
+        return self.melee_attack(player)
+
+    def melee_attack(self, player):
+        dist = math.hypot(self.rect.centerx - player.world_x,
+                          self.rect.centery - player.world_y)
+        if dist < self.rect.width / 2 + player.rect.width / 2:
+            return player.take_damage(self.damage)
+        return False
+
+    # ---------------- 渲染 ----------------
+
+    def toggle_outline(self, show=None, color=None, thickness=None):
+        self.show_outline = (not self.show_outline) if show is None else show
+        if color is not None:
+            self.outline_color = color
+        if thickness is not None:
+            self.outline_thickness = thickness
+
+    def render(self, screen, screen_x, screen_y):
+        rect = self.image.get_rect()
+        rect.center = (int(screen_x), int(screen_y))
+
+        # 状态光晕（比每帧重建 mask 便宜得多）
+        glow_status = None
+        if "burn" in self.status_effects:
+            glow_status = (255, 120, 40)
+        elif "poison" in self.status_effects:
+            glow_status = (130, 220, 90)
+        elif "slow" in self.status_effects:
+            glow_status = (80, 150, 255)
+        if glow_status is not None:
+            color = glow_status
+            glow = _get_glow(color, (rect.width + 12, rect.height + 12))
+            screen.blit(glow, (rect.centerx - glow.get_width() // 2,
+                               rect.centery - glow.get_height() // 2))
+
+        shadow = get_shadow(max(14, int(rect.width * 0.7)), max(5, int(rect.width * 0.22)))
+        screen.blit(shadow, (rect.centerx - shadow.get_width() // 2,
+                             rect.bottom - shadow.get_height() // 2 - 2))
+
+        data = self.frames.get(self.current_animation)
+        if self.flash > 0 and data:
+            side = "S" + ("R" if self.facing_right else "L")
+            level = min(len(FLASH_LEVELS) - 1,
+                        max(1, int(round(self.flash / 0.06 * (len(FLASH_LEVELS) - 1)))))
+            idx = self.anim_index % len(data["R"])
+            screen.blit(self.image, rect)
+            screen.blit(data[side][idx][level], rect)
+        elif self.show_outline:
+            outlined = create_outlined_sprite(self, outline_color=self.outline_color,
+                                              outline_thickness=self.outline_thickness)
+            screen.blit(outlined, rect)
+        else:
+            screen.blit(self.image, rect)
+
+        # 血条：只在掉血后显示，精英怪常显
+        if self.health < self.max_health or self.elite:
+            w = max(20, rect.width)
+            h = 4 if not self.elite else 5
+            bx = rect.centerx - w // 2
+            by = rect.top - (8 if not self.elite else 11)
+            ratio = max(0.0, min(1.0, self.health / self.max_health))
+            pygame.draw.rect(screen, PALETTE["hp_dark"], (bx - 1, by - 1, w + 2, h + 2))
+            pygame.draw.rect(screen, PALETTE["ink"], (bx, by, w, h))
+            if ratio > 0:
+                pygame.draw.rect(screen, PALETTE["hp"], (bx, by, int(w * ratio), h))

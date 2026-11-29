@@ -48,22 +48,8 @@ class AnimationComponent(Component):
             animation_data: 动画数据字典
         """
         from ..resource_manager import resource_manager
-        
-        for anim_name, anim_info in animation_data.items():
-            sprite_sheet = resource_manager.load_spritesheet(
-                f"{anim_name}_sprite", 
-                anim_info['sprite_sheet']
-            )
-            
-            self.animations[anim_name] = resource_manager.create_animation(
-                f"{anim_name}_anim",
-                sprite_sheet,
-                frame_width=anim_info.get('frame_width', 32),
-                frame_height=anim_info.get('frame_height', 32),
-                frame_count=anim_info.get('frame_count', 1),
-                row=anim_info.get('row', 0),
-                frame_duration=anim_info.get('frame_duration', 0.1)
-            )
+
+        self.animations = resource_manager.load_animation_set(animation_data)
     
     def set_animation(self, animation_name):
         """
