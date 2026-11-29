@@ -14,16 +14,29 @@
 
 ## 运行
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+需要 **Python 3.10+**（开发环境是 3.13）。依赖只有三个：`pygame-ce` / `pytmx` / `pyscroll`。
 
+```bash
+pip install -r requirements.txt
 python src/main.py
 ```
 
-需要 **Python 3.10+**（开发环境是 3.13）。
-依赖只有三个：`pygame-ce` / `pytmx` / `pyscroll`。
+就这样，不需要别的步骤。不依赖当前工作目录（脚本会自己处理 import 路径）。
+如果系统里 `python` 不存在或指向 Python 2，把上面的 `python` 换成 `python3`。
+
+<details>
+<summary>建议用虚拟环境（可选，避免污染全局 Python）</summary>
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python src/main.py
+```
+
+`.venv` 是上面第一条命令**新建**出来的，不在仓库里（已在 `.gitignore` 中忽略）。
+如果你看到「项目里没有 .venv 这个文件」——是的，它本来就没有，跑一下就有了。
+</details>
 
 ## 操作
 
@@ -40,9 +53,10 @@ python src/main.py
 ## 玩法
 
 - 4 个英雄，起始武器和成长曲线不同
-- 9 种敌人（近战 / 远程 / 精英），随游戏时间加权刷怪
+- 9 种敌人（近战 / 远程 / 精英），按阶段解锁、22 秒一个波峰，5 分钟首精英、10 分钟首 BOSS
 - 3 张地图（苔庭 / 霜原 / 烬土），同一套地形不同色调
-- 6 把武器（3 种原型各不同）、3 个武器槽 + 3 个被动槽，升级时三选一
+- 6 把武器，覆盖 5 种行为原型（单发 / 扇形 / 光环 / 环绕 / 贯穿）；3 个武器槽 + 3 个被动槽
+- 升级时三选一，可以花金币重掷
 - 元素系统：火/冰/毒/雷，敌人有元素变体与抗性，双元素触发 6 种反应
 - 打击感：伤害数字 / 命中闪白 / 屏震 / 命中停顿（hitstop）+ 暴击
 - 3 张存档位
@@ -61,7 +75,7 @@ src/
     game.py                  总控（状态机 / 碰撞 / 渲染）
     player.py                玩家门面（6 个组件组合）
     components/              动画 / 移动 / 生命 / 武器 / 被动 / 成长
-    enemies/                 敌人基类 + 类型 + 刷怪管理 + 数值配置
+    enemies/                 敌人基类 + 数值配置 + 刷怪导演（阶段/波次/精英）
     weapons/                 武器（5 种原型 + 数据表，加武器只改配置）
     elements.py              元素与元素反应表
     items/                   掉落物
@@ -79,9 +93,11 @@ src/
 
 assets/
   packs/pixel_adventure/     PixelFrog 原包（CC0）
+  packs/skins/               敌人元素皮肤（由上面的原包生成）
   fonts/                     Fusion Pixel（OFL，含中文）
   maps/                      地图、图集、缩略图
   images/ui/icons/           脚本生成的图标
+  images/projectiles/        脚本生成的投射物
   images/effects/            脚本生成的特效
   sounds/                    脚本合成的音效
   LICENSES.md                素材来源与授权（加素材前先看这个）
@@ -95,12 +111,14 @@ tools/
   check_assets.py            素材自检
   screenshot.py              无头跑一局并截图（冒烟测试）
 
-tests/                       28 个用例
+tests/                       75 个用例
 ```
 
 ## 开发
 
 ```bash
+pip install -r requirements-dev.txt   # 在 requirements.txt 基础上多 pytest / pillow
+
 # 测试
 python -m pytest tests -q
 
@@ -113,15 +131,14 @@ python tools/screenshot.py 60 /tmp/shots
 
 ### 加内容要改哪里
 
-| 想加 | 改 |
-|---|---|
-| 一个英雄 | `hero_config.py` 加一条（图放 `assets/packs/...`） |
-| 一种敌人 | `enemy_config.py` 加一条 + `enemies/types/` 加个空类（行为全由配置驱动） |
-| 一把武器 | `weapons/weapons_data.py` 加数值 + `weapons/types/` 加一个类 + `weapon_utils.py` 注册 |
-| 一张地图 | `tools/build_world.py` 加一套色板，或在 Tiled 里画，再在 `maps_config.py` 登记 |
-| 一个被动 | `upgrade_system.py` 的 `passive_upgrades` 加一条 |
-| 一把武器 | `weapons/weapons_data.py` 加一段配置 + `tools/build_icons.py` 加一个图标（**不用写类**） |
-| 一种元素 | `modules/elements.py` 的 `ELEMENTS` / `REACTIONS` 加条目 |
+| 想加 | 改 | 要动几个文件 |
+|---|---|---|
+| 一把武器 | `weapons/weapons_data.py` 加一段配置 + `tools/build_icons.py` 加个图标（**不用写类**） | 1~2 |
+| 一种敌人 | `enemies/enemy_config.py` 加一条（**不用写类**，行为全由配置驱动） | 1 |
+| 一种元素 / 反应 | `modules/elements.py` 的 `ELEMENTS` / `REACTIONS` 加条目 | 1 |
+| 一个英雄 | `hero_config.py` 加一条 | 1 |
+| 一个被动 | `upgrade_system.py` 的 `passive_upgrades` 加一条 | 1 |
+| 一张地图 | `tools/build_world.py` 加一套色板，或在 Tiled 里画完放进 `assets/maps/`，再在 `maps_config.py` 登记 | 1~2 |
 
 ## 致谢
 
