@@ -38,10 +38,12 @@ def test_phase_table_is_monotonic():
 
 
 def test_elite_and_boss_schedule_math():
-    assert sd.ELITE_FIRST == 300
-    assert sd.BOSS_FIRST == 600
+    # 一局 15 分钟：精英 4:00，BOSS 8:00
+    assert sd.RUN_DURATION == 900
+    assert sd.ELITE_FIRST == 240
+    assert sd.BOSS_FIRST == 480
     assert sd.ELITE_INTERVAL == 120
-    assert sd.BOSS_INTERVAL == 300
+    assert sd.BOSS_INTERVAL == 240
 
 
 def test_elite_spawns_at_five_minutes(game):

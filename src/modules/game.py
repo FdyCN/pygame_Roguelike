@@ -17,6 +17,7 @@ from .upgrade_system import PassiveUpgradeLevel, UpgradeManager, WeaponUpgradeLe
 from .utils import PALETTE, apply_mask_collision, render_text
 
 # 世界渲染分辨率见 utils.VIEW_W / VIEW_H（640x360，最后 2x 放大）
+from .enemies.spawn_director import RUN_DURATION
 from .utils import VIEW_H, VIEW_W  # noqa: E402  (放在文件顶部会打乱 import 顺序)
 
 SCALE = 2
@@ -28,6 +29,7 @@ class Game:
         self.running = True
         self.paused = False
         self.game_over = False
+        self.victory = False
         self.in_main_menu = True
         self.in_map_hero_select = False
 
@@ -381,6 +383,15 @@ class Game:
 
     def update(self, dt):
         if self.in_main_menu or self.in_map_hero_select:
+            return
+
+        if not self.game_over and self.game_time >= RUN_DURATION:
+            self.game_over = True
+            self.victory = True
+            self.game_over_menu.show(
+                f"存活 15:00   击杀 {self.kill_num}   等级 {self.player.level}",
+                victory=True)
+            resource_manager.play_sound("level_up")
             return
 
         if self.player and self.player.health <= 0 and not self.game_over:

@@ -71,18 +71,33 @@ PHASES = [
         "interval": (0.32, 0.18), "burst": 6,
     },
     {
-        "from": 600, "name": "绝境",
+        "from": 540, "name": "绝境",
         "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 3, "bunny": 3,
                   "angrypig": 3, "mushroom": 3},
-        "interval": (0.26, 0.12), "burst": 7,
+        "interval": (0.26, 0.16), "burst": 7,
+    },
+    {
+        "from": 720, "name": "深渊",
+        "types": {"ghost": 4, "radish": 4, "slime": 3, "chicken": 4, "bunny": 4,
+                  "angrypig": 4, "mushroom": 4},
+        "interval": (0.20, 0.12), "burst": 8,
+    },
+    {
+        "from": 840, "name": "终局",
+        "types": {"ghost": 4, "radish": 4, "slime": 3, "chicken": 4, "bunny": 4,
+                  "angrypig": 5, "mushroom": 5},
+        "interval": (0.16, 0.10), "burst": 9,
     },
 ]
 
 # 精英 / BOSS 时间表
-ELITE_FIRST = 300.0
+# 一局按 15 分钟设计（见 RUN_DURATION）。精英 4:00，BOSS 8:00。
+ELITE_FIRST = 240.0
 ELITE_INTERVAL = 120.0
-BOSS_FIRST = 600.0
-BOSS_INTERVAL = 300.0
+BOSS_FIRST = 480.0
+BOSS_INTERVAL = 240.0
+
+RUN_DURATION = 900.0
 
 ELITE_KINDS = ["bat", "angrypig", "skull"]
 BOSS_KINDS = ["skull"]

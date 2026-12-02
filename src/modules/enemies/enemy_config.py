@@ -18,6 +18,8 @@ DIFFICULTY_MULTIPLIERS = {
 
 # 每 45 秒算一级。血量成长原来是 0.12/级，实测 360 秒才涨到 1.95 倍，
 # 而玩家击杀速度从 1.4/秒涨到 4.4/秒 —— 怪全是一刀秒，屏幕自然留不住人。
+MAX_DIFFICULTY_LEVEL = 14   # 约 10 分钟之后不再继续加强
+
 LEVEL_SCALING = {
     "health_per_level": 0.30,
     "damage_per_level": 0.10,
@@ -176,6 +178,9 @@ def get_enemy_config(enemy_type, difficulty="normal", level=1):
         config["damage"] *= DIFFICULTY_MULTIPLIERS["damage"][difficulty]
         config["speed"] *= DIFFICULTY_MULTIPLIERS["speed"][difficulty]
 
+    # 难度等级的成长封顶：一局 15 分钟到后期 level 会到 20+，
+    # 不封顶的话敌人血量会涨到 7 倍，玩家满配也打不动
+    level = min(level, MAX_DIFFICULTY_LEVEL)
     if level > 1:
         f = level - 1
         config["health"] *= 1 + LEVEL_SCALING["health_per_level"] * f

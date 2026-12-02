@@ -374,8 +374,9 @@ class GameOverMenu(Menu):
         self.list = OptionList(self.OPTIONS, self.rect.x + 40, self.rect.y + 110,
                                self.rect.width - 80, 54, 14)
         self.stats = None
+        self.victory = False
 
-    def show(self, stats=None):
+    def show(self, stats=None, victory=False):
         super().show()
         self._layout()
         self.list.x = self.rect.x + 40
@@ -383,6 +384,7 @@ class GameOverMenu(Menu):
         self.list.width = self.rect.width - 80
         self.list.index = 0
         self.stats = stats
+        self.victory = victory
 
     def update(self, mouse_pos):
         pass
@@ -397,8 +399,9 @@ class GameOverMenu(Menu):
         if not self.is_active:
             return
         dim(self.screen, 170)
-        draw_panel(self.screen, self.rect, PALETTE["panel"], PALETTE["hp"], 2)
-        t = render_text("你 挂 了", PALETTE["hp"], 36)
+        border = PALETTE["gold"] if self.victory else PALETTE["hp"]
+        draw_panel(self.screen, self.rect, PALETTE["panel"], border, 2)
+        t = render_text("通 关 !" if self.victory else "你 挂 了", border, 36)
         self.screen.blit(t, t.get_rect(centerx=self.rect.centerx, top=self.rect.top + 18))
         if self.stats:
             info = render_text(self.stats, PALETTE["text_dim"], 24)
