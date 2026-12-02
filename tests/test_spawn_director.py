@@ -146,8 +146,11 @@ def test_wall_guard_takes_reduced_damage(game):
     assert before - guard.health < 100
 
 
-def test_wall_guard_does_not_break_player_screen_rect(game):
-    """回归：铁壁顶人的时候不能把 player.rect 写成世界坐标，否则人物会飞出画面。"""
+def test_wall_guard_keeps_player_rect_in_sync(game):
+    """回归：player.rect 现在就是世界坐标，顶人之后必须和 world 对得上。
+
+    （历史上 rect 曾是屏幕坐标，铁壁推人时写成了世界坐标 → 人物永久飞出画面）
+    """
     m = game.enemy_manager
     m.spawning_enabled = False
     m.enemies.clear()
@@ -157,9 +160,8 @@ def test_wall_guard_does_not_break_player_screen_rect(game):
     player.health_component.health = 99999
 
     m.spawn_enemy("wall_guard", player.world_x + 30, player.world_y)
-    center = player.rect.center
     for _ in range(180):
         player.movement.moving["right"] = True
         game.update(1 / 60)
-    assert player.rect.center == center, (
-        f"player.rect 是屏幕坐标，不能变：{center} → {player.rect.center}")
+    assert abs(player.rect.centerx - player.world_x) <= 1
+    assert abs(player.rect.centery - player.world_y) <= 1

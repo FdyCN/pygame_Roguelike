@@ -31,8 +31,11 @@ class Player(pygame.sprite.Sprite):
         
         # 设置初始图像和碰撞矩形
         self.image = self.animation.get_current_frame()
+        # 世界坐标的碰撞盒，和敌人一致。**不要**拿它当屏幕坐标用：
+        # 画面上的位置由 render() 的 screen_x/screen_y 决定，
+        # 相机怎么跟、玩家画在哪，跟这个 rect 无关。
         self.rect = self.image.get_rect()
-        self.rect.center = (x, y)
+        self.sync_rect()
         
         # 创建遮罩
         self.mask = None
@@ -196,6 +199,8 @@ class Player(pygame.sprite.Sprite):
         """更新玩家状态"""
         # 更新各组件
         self.movement.update(dt)
+        # rect 始终跟着世界坐标走（渲染不再依赖它）
+        self.sync_rect()
         self.animation.update(dt)
         self.health_component.update(dt)
         
@@ -208,6 +213,10 @@ class Player(pygame.sprite.Sprite):
         # 更新遮罩
         self.update_mask()
         
+    def sync_rect(self):
+        """把碰撞盒同步到世界坐标。改 world_x/world_y 之后调一次。"""
+        self.rect.center = (int(self.world_x), int(self.world_y))
+
     def update_mask(self):
         """更新精灵遮罩"""
         self.mask = pygame.mask.from_surface(self.image)
@@ -232,11 +241,12 @@ class Player(pygame.sprite.Sprite):
         if thickness is not None:
             self.outline_thickness = thickness
         
-    def render(self, screen):
-        """渲染玩家"""
+    def render(self, screen, screen_x, screen_y):
+        """渲染玩家。screen_x / screen_y 是「画在哪」，由相机换算好传进来。"""
+        rect = self.image.get_rect(center=(int(screen_x), int(screen_y)))
         shadow = get_shadow(26, 8)
-        screen.blit(shadow, (self.rect.centerx - shadow.get_width() // 2,
-                             self.rect.bottom - 10))
+        screen.blit(shadow, (rect.centerx - shadow.get_width() // 2,
+                             rect.bottom - 10))
         if self.show_outline:
             # 创建带轮廓的图像
             outlined_image = create_outlined_sprite(
@@ -247,7 +257,7 @@ class Player(pygame.sprite.Sprite):
             if self.health_component.invincible and not self.animation.visible:
                 outlined_image = outlined_image.copy()
                 outlined_image.set_alpha(110)
-            screen.blit(outlined_image, self.rect)
+            screen.blit(outlined_image, rect)
         else:
             image = self.image
             if self.health_component.invincible and not self.animation.visible:
@@ -256,7 +266,7 @@ class Player(pygame.sprite.Sprite):
                 # 结果是 46% 的帧看不到自己。
                 image = image.copy()
                 image.set_alpha(110)
-            screen.blit(image, self.rect)
+            screen.blit(image, rect)
             
     def _update_animation_state(self):
         """更新动画状态"""

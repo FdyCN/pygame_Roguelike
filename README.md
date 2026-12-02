@@ -3,7 +3,7 @@
 一个用 Python + Pygame 写的 2D 像素风肉鸽（类《吸血鬼幸存者》）。
 自动攻击、越打越多、边打边升级。
 
-> **这是 v2。** 最初是 2024 年用 Cursor + Claude 3.5 Sonnet 做的练手项目（v1），
+> **这是 v2。** 最初是 2025 年上半年用 Cursor + Claude 3.5 Sonnet 做的练手项目（v1），
 > 2026 年换了 DeepSeek 的 `deepseek-v4.1-flash-1017` 重做了一遍：修掉近战判定失效等遗留 bug、
 > 统一美术风格、加了元素反应和打击感、把所有素材换成可免费商用的。
 >
@@ -143,7 +143,7 @@ python tools/screenshot.py 60 /tmp/shots
 
 ## 关于这次重构
 
-v1 是 2024 年用 Cursor + Claude 3.5 Sonnet 一点点磨出来的。
+v1 是 2025 年上半年用 Cursor + Claude 3.5 Sonnet 一点点磨出来的。
 那会儿的用法基本是：让它补一个函数、解释一段报错，来来回回几十轮；
 每一处改动对不对，还得人自己盯着看。
 

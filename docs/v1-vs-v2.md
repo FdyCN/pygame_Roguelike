@@ -1,6 +1,6 @@
 # v1 → v2：一次重构的前后对照
 
-| | **v1**（2024，Cursor + Claude 3.5 Sonnet） | **v2**（2026，DeepSeek `deepseek-v4.1-flash-1017`） |
+| | **v1**（2025 上半年，Cursor + Claude 3.5 Sonnet） | **v2**（2026，DeepSeek `deepseek-v4.1-flash-1017`） |
 |---|---|---|
 | 代码量 | ~7.5k 行 | ~9k 行，但武器从 3 个类变成 5 个原型 |
 | 武器 | 3 把，每把 300 行独立文件 | 10 把 × 5 级，加一把只改配置 |

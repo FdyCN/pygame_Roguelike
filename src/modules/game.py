@@ -108,10 +108,8 @@ class Game:
         self.load_map(map_id)
         map_width, map_height = self.map_manager.get_map_size()
 
-        self.player = Player(self.view_center_x, self.view_center_y, hero_id)
-        self.player.world_x = map_width // 2
-        self.player.world_y = map_height // 2
-        self.player.rect.center = (self.view_center_x, self.view_center_y)
+        self.player = Player(map_width // 2, map_height // 2, hero_id)
+        self.player.sync_rect()
 
         self.enemy_manager = EnemyManager()
         self.enemy_manager.set_difficulty("normal")
@@ -179,6 +177,7 @@ class Game:
             p.progression.coins = player_data.get("coins", 0)
             p.world_x = player_data.get("world_x", p.world_x)
             p.world_y = player_data.get("world_y", p.world_y)
+            p.sync_rect()
 
             comps = player_data.get("component_states", {})
             if comps:
@@ -540,7 +539,10 @@ class Game:
             self.item_manager.render(self.view, cam_x, cam_y,
                                      self.view_center_x, self.view_center_y)
         if self.player:
-            self.player.render(self.view)
+            self.player.render(
+                self.view,
+                self.view_center_x + (self.player.world_x - cam_x),
+                self.view_center_y + (self.player.world_y - cam_y))
             self.player.render_weapons(self.view, cam_x, cam_y)
 
         fx.render_world(self.view, cam_x, cam_y)
@@ -616,10 +618,9 @@ class Game:
             reach = enemy.rect.width / 2 + player.rect.width / 2
             if dx * dx + dy * dy > reach * reach:
                 continue
-            # mask offset = enemy 左上 - 玩家图像左上（世界坐标）
-            px_left = int(player.world_x - player.rect.width / 2)
-            py_top = int(player.world_y - player.rect.height / 2)
-            offset = (int(enemy.rect.left - px_left), int(enemy.rect.top - py_top))
+            # 两边现在都是世界坐标，直接相减就是 mask 偏移
+            offset = (enemy.rect.left - player.rect.left,
+                      enemy.rect.top - player.rect.top)
             if apply_mask_collision(player, enemy, offset=offset):
                 if enemy.attack(player, 1 / 60.0):
                     break

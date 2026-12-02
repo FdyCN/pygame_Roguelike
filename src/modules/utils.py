@@ -128,8 +128,8 @@ def create_mask_from_surface(surface, threshold=127):
 def apply_mask_collision(sprite1, sprite2, offset=None):
     """遮罩碰撞。
 
-    offset 是 sprite2 相对 sprite1 的像素偏移。默认用 rect 差值，
-    但玩家/敌人用的是不同坐标系（屏幕 vs 世界），调用方必须显式传 offset。
+    offset 是 sprite2 相对 sprite1 的像素偏移。默认用 rect 差值——
+    前提是两个精灵的 rect 都在同一个坐标系里（现在玩家和敌人都是世界坐标）。
     """
     if getattr(sprite1, "mask", None) is None:
         sprite1.mask = create_mask_from_surface(sprite1.image)
