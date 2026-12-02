@@ -145,10 +145,8 @@ class EffectManager:
             self.add_number(cx, top, str(int(amount)), color, 24 if crit else 12, crit)
         enemy.flash = 0.05
         self.add_trauma(0.09 if crit else 0.045)
-        # 普通命中不加 hitstop：一轮 9 次命中/秒会把游戏卡成幻灯片。
-        # 只有暴击/击杀/受击才「顿」一下。
-        if crit:
-            self.add_hitstop(0.04)
+        # 命中/暴击都不顿。这个游戏一秒要打十几次，
+        # 顿帧留给「被打」和「精英/BOSS 倒下」这种低频大事。
         if crit:
             self.spawn_particles(cx, enemy.rect.centery, PALETTE["gold"], 5, 90, (1, 2), (0.15, 0.32))
 
@@ -163,7 +161,8 @@ class EffectManager:
     def killed_at(self, x, y, elite=False):
         """只拿到坐标时的击杀特效（敌人已被移除）。"""
         self.add_trauma(0.10)
-        self.add_hitstop(0.035)
+        if elite:
+            self.add_hitstop(0.045)
         self.spawn_particles(x, y, PALETTE["gold"] if elite else (180, 196, 220),
                              14 if elite else 8)
 
@@ -189,7 +188,7 @@ class EffectManager:
 
     def update(self, dt):
         self._labels_this_frame = 0
-        self.banner = None        # (text, color, life, max_life)
+        self.hitstop_cooldown = max(0.0, self.hitstop_cooldown - dt)
 
         # 数字
         for n in self.numbers:
@@ -229,6 +228,7 @@ class EffectManager:
             return False
         self.hitstop = max(0.0, self.hitstop - dt)
         self.update(dt * 0.35)
+        self.hitstop_cooldown = max(0.0, self.hitstop_cooldown - dt)
         return True
 
     def shake_offset(self):

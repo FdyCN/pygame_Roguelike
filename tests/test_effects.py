@@ -146,3 +146,37 @@ def test_pause_menu_shows_loadout_without_error(game):
     menu.show(game.player, game)
     menu.render()
     assert menu.is_active
+
+
+def test_banner_lives_multiple_frames(game):
+    """播报不能只活一帧（update 里曾经每帧把它清空）。"""
+    _reset()
+    fx.add_banner("测试", (255, 200, 100), 1.5)
+    seen = 0
+    for _ in range(120):
+        game.update(1 / 60)
+        if fx.banner:
+            seen += 1
+    assert seen > 60, f"横幅只活了 {seen} 帧"
+
+
+def test_hitstop_has_cooldown():
+    """顿帧要限流，否则一秒十几杀会把游戏冻住。"""
+    _reset()
+    fx.add_hitstop(0.04)
+    assert fx.hitstop > 0
+    fx.hitstop = 0.0            # 假装已经消耗完
+    fx.add_hitstop(0.04)        # 冷却期内不该再生效
+    assert fx.hitstop == 0.0
+
+
+def test_normal_kill_does_not_hitstop():
+    _reset()
+    fx.killed_at(0, 0, elite=False)
+    assert fx.hitstop == 0.0
+
+
+def test_elite_kill_does_hitstop():
+    _reset()
+    fx.killed_at(0, 0, elite=True)
+    assert fx.hitstop > 0
