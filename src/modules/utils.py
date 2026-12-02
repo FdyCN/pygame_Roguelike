@@ -1,6 +1,9 @@
 import os
 import pygame
 
+# 世界渲染分辨率（1280x720 的一半，最后 2x 放大）
+VIEW_W, VIEW_H = 640, 360
+
 ASSETS_DIR = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets")
 )
@@ -147,9 +150,7 @@ def extract_sprite_outline(surface, outline_color=(255, 0, 0), outline_thickness
         for dy in range(-outline_thickness, outline_thickness + 1):
             if dx == 0 and dy == 0:
                 continue
-            shifted = pygame.mask.Mask(mask.get_size())
-            shifted.draw(mask, (dx, dy))
-            dilated = dilated.union(shifted)
+            dilated.draw(mask, (dx, dy))   # draw 是累加的
     ring = dilated.copy()
     ring.erase(mask, (0, 0))
 

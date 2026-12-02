@@ -16,9 +16,11 @@ DIFFICULTY_MULTIPLIERS = {
     "speed": {"easy": 0.9, "normal": 1.0, "hard": 1.2, "nightmare": 1.5},
 }
 
+# 每 45 秒算一级。血量成长原来是 0.12/级，实测 360 秒才涨到 1.95 倍，
+# 而玩家击杀速度从 1.4/秒涨到 4.4/秒 —— 怪全是一刀秒，屏幕自然留不住人。
 LEVEL_SCALING = {
-    "health_per_level": 0.12,
-    "damage_per_level": 0.06,
+    "health_per_level": 0.36,
+    "damage_per_level": 0.10,
     "speed_per_level": 0.015,
 }
 

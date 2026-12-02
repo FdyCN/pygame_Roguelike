@@ -24,6 +24,7 @@ import math
 import random
 
 from ..effects import fx
+from ..utils import VIEW_H, VIEW_W
 
 WAVE_PERIOD = 22.0        # 一个「波」的长度（秒）
 WAVE_AMPLITUDE = 0.55     # 波峰波谷的间隔差异
@@ -34,46 +35,46 @@ PHASES = [
     {
         "from": 0, "name": "试探",
         "types": {"ghost": 1.0},
-        "interval": (1.80, 1.05), "burst": 2,
+        "interval": (1.80, 1.10), "burst": 2,
     },
     {
         "from": 60, "name": "增援",
         "types": {"ghost": 7, "radish": 3},
-        "interval": (1.15, 0.92), "burst": 3,
+        "interval": (1.05, 0.85), "burst": 3,
     },
     {
         "from": 120, "name": "混编",
         "types": {"ghost": 5, "radish": 3, "slime": 2, "chicken": 2},
-        "interval": (1.00, 0.80), "burst": 3,
+        "interval": (0.85, 0.62), "burst": 3,
     },
     {
         "from": 180, "name": "包围",
         "types": {"ghost": 4, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2},
-        "interval": (0.90, 0.68), "burst": 4,
+        "interval": (0.62, 0.45), "burst": 4,
     },
     {
         "from": 240, "name": "压迫",
         "types": {"ghost": 4, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2,
                   "angrypig": 2},
-        "interval": (0.82, 0.60), "burst": 4,
+        "interval": (0.52, 0.36), "burst": 4,
     },
     {
         "from": 300, "name": "精英潮",
         "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2,
                   "angrypig": 2, "mushroom": 2},
-        "interval": (0.74, 0.46), "burst": 5,
+        "interval": (0.42, 0.26), "burst": 5,
     },
     {
         "from": 420, "name": "混战",
         "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 3, "bunny": 2,
                   "angrypig": 2, "mushroom": 2},
-        "interval": (0.62, 0.34), "burst": 6,
+        "interval": (0.32, 0.18), "burst": 6,
     },
     {
         "from": 600, "name": "绝境",
         "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 3, "bunny": 3,
                   "angrypig": 3, "mushroom": 3},
-        "interval": (0.52, 0.26), "burst": 7,
+        "interval": (0.26, 0.12), "burst": 7,
     },
 ]
 
@@ -131,6 +132,35 @@ def pick_type(game_time):
     return random.choices(types, weights=weights, k=1)[0]
 
 
+def target_visible(game_time):
+    """希望屏幕上同时存在多少敌人。前期少，越往后越多。"""
+    return min(36, 8 + game_time / 12.0)
+
+
+def pressure(manager, player, game_time):
+    """屏幕越空，刷得越快。返回 interval 的除数（1.0 = 正常，3.0 = 三倍速）。
+
+    没有这个自适应，玩家清怪速度一旦超过刷怪速度，屏幕就会一直是空的
+    （实测中期屏幕里只有 1~5 只怪）。
+    """
+    hw = VIEW_W / 2 + 20
+    hh = VIEW_H / 2 + 20
+    cx = getattr(player, "world_x", 0)
+    cy = getattr(player, "world_y", 0)
+    visible = 0
+    for e in manager.enemies:
+        if abs(e.rect.centerx - cx) <= hw and abs(e.rect.centery - cy) <= hh:
+            visible += 1
+    target = target_visible(game_time)
+    ratio = visible / max(1.0, target)
+    if ratio >= 1.15:
+        # 已经太挤了，减速；否则会一路堆到 max_alive（实测能堆到 150 只）
+        return max(0.35, 1.15 / ratio)
+    if ratio >= 1.0:
+        return 1.0
+    return 1.0 + 2.0 * (1.0 - ratio)
+
+
 class SpawnDirector:
     """负责「什么时候、刷什么」。EnemyManager 只负责真正创建敌人。"""
 
@@ -173,8 +203,8 @@ class SpawnDirector:
             if wave > 0:
                 self._burst(manager, player, PHASES[idx]["burst"])
 
-        # 连续刷怪
-        interval = current_interval(t)
+        # 连续刷怪：基础间隔 ÷ 自适应压力
+        interval = current_interval(t) / max(1.0, pressure(manager, player, t))
         self.timer += dt
         guard = 0
         while self.timer >= interval and guard < 12:
@@ -184,7 +214,7 @@ class SpawnDirector:
                 self.timer = 0.0
                 break
             self._spawn_one(manager, player)
-            interval = current_interval(t)
+            interval = current_interval(t) / max(1.0, pressure(manager, player, t))
 
         # 精英 / BOSS
         self._check_events(manager, player, t)

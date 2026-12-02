@@ -16,9 +16,9 @@ from .ui import UI
 from .upgrade_system import PassiveUpgradeLevel, UpgradeManager, WeaponUpgradeLevel
 from .utils import PALETTE, apply_mask_collision, render_text
 
-# 世界渲染分辨率：1280x720 的一半，最后 2x 放大。
-# 这样 32x32 的角色在画面上是 64x64，像素画才看得出细节。
-VIEW_W, VIEW_H = 640, 360
+# 世界渲染分辨率见 utils.VIEW_W / VIEW_H（640x360，最后 2x 放大）
+from .utils import VIEW_H, VIEW_W  # noqa: E402  (放在文件顶部会打乱 import 顺序)
+
 SCALE = 2
 
 
@@ -119,8 +119,7 @@ class Game:
         self.kill_num = 0
         self.level = 1
         self.pending_levelups = 0
-        self.camera_x = self.player.world_x
-        self.camera_y = self.player.world_y
+        self._update_camera()
         self.upgrade_menu.hide()
         self.save_menu.hide()
         self.game_over_menu.hide()
@@ -227,8 +226,7 @@ class Game:
                 except Exception as e:
                     print(f"加载敌人时出错: {e}")
 
-            self.camera_x = p.world_x
-            self.camera_y = p.world_y
+            self._update_camera()
             self._set_map_boundaries()
             resource_manager.play_music("background", loops=-1)
             return True
@@ -409,8 +407,7 @@ class Game:
 
         if self.player:
             self.player.update(dt)
-            self.camera_x = self.player.world_x
-            self.camera_y = self.player.world_y
+            self._update_camera()
 
         if self.enemy_manager and self.player:
             self.enemy_manager.update(dt, self.player)
@@ -426,8 +423,25 @@ class Game:
                 self.player.level_up()
                 self.pending_levelups += 1
                 fx.level_up(self.player)
+                if self.item_manager:
+                    self.item_manager.vacuum(self.player)
             if self.pending_levelups > 0 and not self.upgrade_menu.is_active:
                 self.upgrade_menu.show(self.player, self)
+
+    def _update_camera(self):
+        """相机跟随玩家，但夹在地图内——否则贴边时会看到地图外的黑块。"""
+        cx = self.player.world_x
+        cy = self.player.world_y
+        if self.map_manager and self.current_map:
+            map_w, map_h = self.map_manager.get_map_size()
+            half_w = VIEW_W / 2
+            half_h = VIEW_H / 2
+            if map_w > VIEW_W:
+                cx = max(half_w, min(cx, map_w - half_w))
+            if map_h > VIEW_H:
+                cy = max(half_h, min(cy, map_h - half_h))
+        self.camera_x = cx
+        self.camera_y = cy
 
     def _visible_enemies(self):
         """只把屏幕内（+一点余量）的敌人交给武器索敌。
