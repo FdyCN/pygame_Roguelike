@@ -91,11 +91,13 @@ PHASES = [
 ]
 
 # 精英 / BOSS 时间表
-# 一局按 15 分钟设计（见 RUN_DURATION）。精英 4:00，BOSS 8:00。
-ELITE_FIRST = 240.0
-ELITE_INTERVAL = 120.0
+# 一局按 15 分钟设计（见 RUN_DURATION）。
+# 小 boss（精英）2:00 起每 90 秒一个，一局 9 个，每个都掉宝箱；
+# 大 boss 8:00 和 12:30 各一个。
+ELITE_FIRST = 120.0
+ELITE_INTERVAL = 90.0
 BOSS_FIRST = 480.0
-BOSS_INTERVAL = 240.0
+BOSS_INTERVAL = 270.0
 
 RUN_DURATION = 900.0
 

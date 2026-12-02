@@ -8,6 +8,7 @@
 加一把武器 = weapons_data 加一段 + 一张图，不用再写类。
 """
 import math
+import os
 
 import pygame
 
@@ -60,6 +61,30 @@ class Weapon:
                                          or config.get("projectile"))
 
         self.icon_path = config.get("icon_path")
+        self.evolved = False
+
+    def evolve(self, spec):
+        """进化：名字/图标换掉，数值在一次满级基础上再抬一档。"""
+        if self.evolved:
+            return False
+        self.evolved = True
+        self.name = spec.get("name", self.name)
+        # 进化图标按「原图标的文件名」推导（frost_nova 用的是 nova.png）
+        stem = os.path.basename(self.icon_path or "").rsplit(".", 1)[0]
+        if stem:
+            self.icon_path = f"images/ui/icons/{stem}_evo.png"
+
+        mult = float(spec.get("damage_mult", 1.0))
+        if mult != 1.0:
+            self.current_stats[WeaponStatType.DAMAGE] = int(
+                round(self.current_stats.get(WeaponStatType.DAMAGE, 0) * mult))
+        # 进化后的伤害成为新基准，之后攻击力被动按这个基准重算
+        self.level_base_damage = self.current_stats.get(WeaponStatType.DAMAGE, 0)
+
+        for stat, value in spec.get("extra", {}).items():
+            self.current_stats[stat] = value
+        self.attack_interval = self._interval_from_stats(self.current_stats)
+        return True
 
     # ---------------- 数值 ----------------
 

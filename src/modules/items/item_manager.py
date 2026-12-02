@@ -15,6 +15,7 @@ class ItemManager:
         self.base_coin_drop_rate = 0.10
         self.base_health_drop_rate = 0.05
         self.base_magnet_drop_rate = 0.006
+        self.on_chest = None          # 由 Game 注入：捡到宝箱时回调
 
     def spawn_item(self, x, y, enemy_type=None, player=None, elite=False):
         if enemy_type in ELITE_TYPES:
@@ -67,6 +68,8 @@ class ItemManager:
             if item.collected:
                 if item.item_type == "magnet":
                     self.vacuum(player, 0.9)
+                elif item.item_type == "chest" and self.on_chest:
+                    self.on_chest()
                 self.items.remove(item)
 
     def render(self, screen, camera_x, camera_y, screen_center_x, screen_center_y):

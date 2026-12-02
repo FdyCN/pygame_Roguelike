@@ -197,7 +197,7 @@ class Item(pygame.sprite.Sprite):
         elif self.item_type == "magnet":
             resource_manager.play_sound("upgrade")
         elif self.item_type == "chest":
-            pass  # TODO: 宝箱抽奖
+            resource_manager.play_sound("upgrade")
 
     def render(self, screen, camera_x, camera_y, screen_center_x, screen_center_y):
         if self.collected:

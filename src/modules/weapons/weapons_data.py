@@ -29,6 +29,13 @@ WEAPONS_CONFIG = {
         "element": None,
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
+        "evolution": {
+            "passive": "attack_power", "passive_level": 5, "name": "千刃",
+            "damage_mult": 1.6,
+            "extra": {S.PROJECTILES_PER_CAST: 4, S.MAX_PENETRATION: 8,
+                      S.PENETRATION_DAMAGE_REDUCTION: 0.0},
+            "desc": "四刀齐发，穿透不衰减",
+        },
         "max_level": 5,
         "levels": [
             {
@@ -111,6 +118,12 @@ WEAPONS_CONFIG = {
         "element": "fire",
         "fire_sound": "fireball_cast",
         "projectile": PROJ_FIRE,
+        "evolution": {
+            "passive": "element_power", "passive_level": 5, "name": "炼狱",
+            "damage_mult": 1.5,
+            "extra": {S.EXPLOSION_RADIUS: 140, S.BURN_DAMAGE: 40, S.BURN_DURATION: 8},
+            "desc": "半径拉满，烧穿整块地面",
+        },
         "max_level": 5,
         "levels": [
             {
@@ -191,6 +204,12 @@ WEAPONS_CONFIG = {
         "element": "ice",
         "fire_sound": "frost_nova_cast",
         "projectile": PROJ_ICE,
+        "evolution": {
+            "passive": "element_power", "passive_level": 5, "name": "绝对零度",
+            "damage_mult": 1.5,
+            "extra": {S.PROJECTILES_PER_CAST: 3, S.SLOW_PERCENT: 90, S.EXPLOSION_RADIUS: 120},
+            "desc": "三发冰爆，命中即冻结",
+        },
         "max_level": 5,
         "levels": [
             {
@@ -270,6 +289,12 @@ WEAPONS_CONFIG = {
         "archetype": "aura",
         "element": "poison",
         "aura": {"color": (150, 210, 100)},
+        "evolution": {
+            "passive": "element_power", "passive_level": 5, "name": "瘟疫",
+            "damage_mult": 1.6,
+            "extra": {S.RADIUS: 130},
+            "desc": "毒雾覆盖半个屏幕",
+        },
         "max_level": 5,
         "levels": [
             {
@@ -318,6 +343,12 @@ WEAPONS_CONFIG = {
             "sprite": "images/projectiles/knife.png",
             "orbit_radius": 46,
             "orbit_speed": 2.8,
+        },
+        "evolution": {
+            "passive": "crit_chance", "passive_level": 5, "name": "剑阵",
+            "damage_mult": 1.6,
+            "extra": {S.PROJECTILES_PER_CAST: 7},
+            "desc": "七把环刃，绞肉机",
         },
         "max_level": 5,
         "levels": [
@@ -376,6 +407,12 @@ WEAPONS_CONFIG = {
         "archetype": "beam",
         "element": "thunder",
         "beam": {"color": (200, 160, 255), "range": 300, "width": 9},
+        "evolution": {
+            "passive": "crit_chance", "passive_level": 5, "name": "天罚",
+            "damage_mult": 1.8,
+            "extra": {S.RANGE: 420},
+            "desc": "贯穿整屏的雷柱",
+        },
         "max_level": 5,
         "levels": [
             {
@@ -422,6 +459,12 @@ WEAPONS_CONFIG = {
         "element": None,
         "fire_sound": "knife_throw",
         "projectile": PROJ_AXE,
+        "evolution": {
+            "passive": "attack_power", "passive_level": 5, "name": "处刑",
+            "damage_mult": 1.7,
+            "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 36},
+            "desc": "四斧横扫，一击必杀",
+        },
         "max_level": 5,
         "levels": [
             {"level": 1, "effects": {
@@ -464,6 +507,12 @@ WEAPONS_CONFIG = {
         "element": "poison",
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
+        "evolution": {
+            "passive": "speed", "passive_level": 5, "name": "毒雨",
+            "damage_mult": 1.5,
+            "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 30},
+            "desc": "四向泼洒，全场叠毒",
+        },
         "max_level": 5,
         "levels": [
             {"level": 1, "effects": {
@@ -501,6 +550,12 @@ WEAPONS_CONFIG = {
         "archetype": "aura",
         "element": "ice",
         "fire_sound": "frost_nova_cast",
+        "evolution": {
+            "passive": "health", "passive_level": 5, "name": "永冻",
+            "damage_mult": 1.4,
+            "extra": {S.RADIUS: 140, S.SLOW_PERCENT: 90},
+            "desc": "冰面铺满，敌人寸步难行",
+        },
         "max_level": 5,
         "levels": [
             {"level": 1, "effects": {
@@ -533,6 +588,12 @@ WEAPONS_CONFIG = {
         "element": "thunder",
         "fire_sound": "fireball_cast",
         "projectile": PROJ_THUNDER,
+        "evolution": {
+            "passive": "crit_chance", "passive_level": 5, "name": "雷暴",
+            "damage_mult": 1.6,
+            "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 26},
+            "desc": "四球齐发，满屏电光",
+        },
         "max_level": 5,
         "levels": [
             {"level": 1, "effects": {

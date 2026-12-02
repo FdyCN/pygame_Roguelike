@@ -14,6 +14,7 @@ from .resource_manager import resource_manager
 from .save_system import SaveSystem
 from .ui import UI
 from .upgrade_system import PassiveUpgradeLevel, UpgradeManager, WeaponUpgradeLevel
+from .weapons.evolution import EvolutionOption
 from .utils import PALETTE, apply_mask_collision, render_text
 
 # 世界渲染分辨率见 utils.VIEW_W / VIEW_H（640x360，最后 2x 放大）
@@ -30,6 +31,7 @@ class Game:
         self.paused = False
         self.game_over = False
         self.victory = False
+        self.pending_chests = 0
         self.in_main_menu = True
         self.in_map_hero_select = False
 
@@ -113,6 +115,7 @@ class Game:
         self.enemy_manager = EnemyManager()
         self.enemy_manager.set_difficulty("normal")
         self.item_manager = ItemManager()
+        self.item_manager.on_chest = self._on_chest_collected
         elements.bind(self.enemy_manager)
 
         self._set_map_boundaries()
@@ -344,11 +347,28 @@ class Game:
         self._apply_upgrade(upgrade)
         self.upgrade_menu.hide()
         resource_manager.play_sound("upgrade")
+        if getattr(self.upgrade_menu, "mode", "level") == "chest":
+            self.pending_chests = max(0, self.pending_chests - 1)
+            self._open_next_chest()
+            return
         self.pending_levelups = max(0, self.pending_levelups - 1)
         if self.pending_levelups > 0:
             self.upgrade_menu.show(self.player, self)
 
+    def _open_next_chest(self):
+        if self.pending_chests > 0 and not self.upgrade_menu.is_active:
+            self.upgrade_menu.show_chest(self.player, self)
+
+    def _on_chest_collected(self):
+        self.pending_chests += 1
+
     def _apply_upgrade(self, upgrade_level):
+        if isinstance(upgrade_level, EvolutionOption):
+            upgrade_level.weapon.evolve(self._evolution_spec(upgrade_level.weapon))
+            fx.add_banner("进 化 ！", (255, 220, 120), 2.2)
+            fx.add_flash(0.4, (255, 220, 120))
+            return
+
         if isinstance(upgrade_level, WeaponUpgradeLevel):
             weapon_type = None
             for t, upgrade in self.upgrade_manager.weapon_upgrades.items():
@@ -369,6 +389,10 @@ class Game:
             if passive_type:
                 self.player.apply_passive_upgrade(passive_type, upgrade_level.level,
                                                   upgrade_level.effects)
+
+    @staticmethod
+    def _evolution_spec(weapon):
+        return (weapon.config or {}).get("evolution") or {}
 
     def toggle_pause(self):
         self.paused = not self.paused
@@ -436,6 +460,8 @@ class Game:
                 fx.level_up(self.player)
             if self.pending_levelups > 0 and not self.upgrade_menu.is_active:
                 self.upgrade_menu.show(self.player, self)
+            elif self.pending_chests > 0 and not self.upgrade_menu.is_active:
+                self._open_next_chest()
 
     def _update_camera(self):
         """相机跟随玩家，但夹在地图内——否则贴边时会看到地图外的黑块。"""

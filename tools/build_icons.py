@@ -424,6 +424,26 @@ ICONS = {
 }
 
 
+# 用「图标文件名」，不是武器 type（frost_nova 的图标叫 nova.png）
+EVOLVABLE = ["knife", "fireball", "nova", "poison_cloud", "orbit_blade",
+             "thunder_beam", "axe", "poison_dart", "frost_ring", "thunder_orb"]
+
+
+def build_evolutions():
+    """进化版图标 = 原图标 + 金色描边 + 角上的星，一眼能看出「这是进化过的」。"""
+    for name in EVOLVABLE:
+        src = Image.open(os.path.join(OUT, f"{name}.png")).convert("RGBA")
+        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        img.alpha_composite(src)
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, 0, S - 1, S - 1], outline=GOLD + (255,), width=2)
+        # 右上角小星
+        d.rectangle([S - 6, 2, S - 3, 4], fill=(0xff, 0xf2, 0xb0, 255))
+        d.rectangle([S - 5, 0, S - 4, 6], fill=(0xff, 0xf2, 0xb0, 255))
+        img.save(os.path.join(OUT, f"{name}_evo.png"))
+        print("  ", f"{name}_evo.png")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in ICONS.items():
@@ -687,5 +707,6 @@ def build_projectiles():
 
 if __name__ == "__main__":
     main()
+    build_evolutions()
     build_effects()
     build_projectiles()

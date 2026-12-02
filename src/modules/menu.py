@@ -1,8 +1,11 @@
+import random
+
 import pygame
 
 from .resource_manager import resource_manager
 from .utils import PALETTE, draw_panel, render_text
 from .upgrade_system import WeaponUpgradeLevel
+from .weapons.evolution import EvolutionOption
 from .menus.widgets import OptionList, dim
 
 STAT_LABELS = {
@@ -424,6 +427,7 @@ class UpgradeMenu(Menu):
         self.rerolls = 0
         self.reroll_base = 20
         self.reroll_step = 10
+        self.mode = "level"
 
     def show(self, player, game):
         self.is_active = True
@@ -436,6 +440,33 @@ class UpgradeMenu(Menu):
         self.options = game.upgrade_manager.get_random_upgrades(player)
         self.index = 0
         self.rerolls = 0
+        self.mode = "level"
+
+    def show_chest(self, player, game):
+        """宝箱：有可进化的武器就必给一个进化位，否则随机升级武器/被动。"""
+        from .weapons.evolution import available_evolutions
+
+        self.is_active = True
+        self.player = player
+        self.game = game
+        self.mode = "chest"
+        self.index = 0
+        self.rerolls = 0
+        if player:
+            player.movement.moving = {"up": False, "down": False, "left": False, "right": False}
+
+        options = []
+        evolutions = available_evolutions(player)
+        if evolutions:
+            weapon, spec = random.choice(evolutions)
+            options.append(EvolutionOption(weapon, spec))
+
+        pool = game.upgrade_manager.get_random_upgrades(player, count=6) if game else []
+        for opt in pool:
+            if len(options) >= 3:
+                break
+            options.append(opt)
+        self.options = options[:3]
 
     def hide(self):
         super().hide()
@@ -463,7 +494,7 @@ class UpgradeMenu(Menu):
         return True
 
     def _render_reroll_hint(self):
-        if not self.player:
+        if not self.player or self.mode == "chest":
             return
         cost = self.reroll_cost()
         enough = self.player.coins >= cost
@@ -523,14 +554,21 @@ class UpgradeMenu(Menu):
             return
         dim(self.screen, 165)
         draw_panel(self.screen, self.rect, PALETTE["panel"], PALETTE["line_bright"], 2)
-        t = render_text(f"升级！选择一项  (Lv.{self.player.level if self.player else 1})",
-                        PALETTE["gold"], 36)
+        if self.mode == "chest":
+            title = "宝 箱"
+        else:
+            title = f"升级！选择一项  (Lv.{self.player.level if self.player else 1})"
+        t = render_text(title, PALETTE["gold"], 36)
         self.screen.blit(t, t.get_rect(centerx=self.rect.centerx, top=self.rect.top + 18))
 
         for i, (upgrade, card) in enumerate(zip(self.options, self._card_rects())):
             selected = i == self.index
+            is_evo = isinstance(upgrade, EvolutionOption)
             is_weapon = isinstance(upgrade, WeaponUpgradeLevel)
-            accent = PALETTE["fire"] if is_weapon else PALETTE["exp"]
+            if is_evo:
+                accent = PALETTE["gold"]
+            else:
+                accent = PALETTE["fire"] if is_weapon else PALETTE["exp"]
             fill = PALETTE["line"] if selected else PALETTE["panel_light"]
             draw_panel(self.screen, card, fill, PALETTE["gold"] if selected else PALETTE["line"], 2)
 
@@ -542,11 +580,12 @@ class UpgradeMenu(Menu):
                 self.screen.blit(icon, icon.get_rect(center=icon_box.center))
 
             x = icon_box.right + 16
-            kind = "武器" if is_weapon else "被动"
+            kind = "进化" if is_evo else ("武器" if is_weapon else "被动")
             name = render_text(f"{kind} · {upgrade.name}", accent, 30)
             self.screen.blit(name, (x, card.y + 12))
 
-            lv = render_text(f"Lv.{upgrade.level}", PALETTE["gold"], 24, shadow=False)
+            lv_text = "MAX → 进化" if is_evo else f"Lv.{upgrade.level}"
+            lv = render_text(lv_text, PALETTE["gold"], 24, shadow=False)
             self.screen.blit(lv, (x, card.y + 50))
 
             desc = render_text(upgrade.description, PALETTE["text"], 24, shadow=False)

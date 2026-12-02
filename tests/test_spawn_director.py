@@ -38,12 +38,15 @@ def test_phase_table_is_monotonic():
 
 
 def test_elite_and_boss_schedule_math():
-    # 一局 15 分钟：精英 4:00，BOSS 8:00
+    # 一局 15 分钟：小 boss 2:00 起每 90 秒（一局 9 个），大 boss 8:00 起每 4.5 分钟
     assert sd.RUN_DURATION == 900
-    assert sd.ELITE_FIRST == 240
+    assert sd.ELITE_FIRST == 120
+    assert sd.ELITE_INTERVAL == 90
     assert sd.BOSS_FIRST == 480
-    assert sd.ELITE_INTERVAL == 120
-    assert sd.BOSS_INTERVAL == 240
+    assert sd.BOSS_INTERVAL == 270
+    elite_times = [sd.ELITE_FIRST + i * sd.ELITE_INTERVAL for i in range(20)]
+    elite_times = [t for t in elite_times if t < sd.RUN_DURATION]
+    assert len(elite_times) >= 8, "一局应该有多个小 boss（每个掉宝箱）"
 
 
 def test_elite_spawns_at_five_minutes(game):
