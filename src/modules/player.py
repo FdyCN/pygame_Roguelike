@@ -237,17 +237,26 @@ class Player(pygame.sprite.Sprite):
         shadow = get_shadow(26, 8)
         screen.blit(shadow, (self.rect.centerx - shadow.get_width() // 2,
                              self.rect.bottom - 10))
-        if not self.health_component.invincible or self.animation.visible:
-            if self.show_outline:
-                # 创建带轮廓的图像
-                outlined_image = create_outlined_sprite(
-                    self,
-                    outline_color=self.outline_color,
-                    outline_thickness=self.outline_thickness
-                )
-                screen.blit(outlined_image, self.rect)
-            else:
-                screen.blit(self.image, self.rect)
+        if self.show_outline:
+            # 创建带轮廓的图像
+            outlined_image = create_outlined_sprite(
+                self,
+                outline_color=self.outline_color,
+                outline_thickness=self.outline_thickness
+            )
+            if self.health_component.invincible and not self.animation.visible:
+                outlined_image = outlined_image.copy()
+                outlined_image.set_alpha(110)
+            screen.blit(outlined_image, self.rect)
+        else:
+            image = self.image
+            if self.health_component.invincible and not self.animation.visible:
+                # 无敌闪烁：改成半透明，而不是整帧不画。
+                # 原来闪烁时人物会完全消失，被合围圈顶住时会一直掉血，
+                # 结果是 46% 的帧看不到自己。
+                image = image.copy()
+                image.set_alpha(110)
+            screen.blit(image, self.rect)
             
     def _update_animation_state(self):
         """更新动画状态"""

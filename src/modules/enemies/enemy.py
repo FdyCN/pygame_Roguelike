@@ -362,7 +362,8 @@ class Enemy(pygame.sprite.Sprite):
             if bounds:
                 player.world_x = max(bounds[0], min(player.world_x, bounds[2]))
                 player.world_y = max(bounds[1], min(player.world_y, bounds[3]))
-            player.rect.center = (int(player.world_x), int(player.world_y))
+            # 注意：player.rect 是「屏幕坐标」（永远在视图中心），
+            # 不能拿世界坐标去写它——写了人物会直接飞出画面。
 
         return player.take_damage(self.damage)
 

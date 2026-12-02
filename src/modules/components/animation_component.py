@@ -31,7 +31,7 @@ class AnimationComponent(Component):
         self.current_image = None
         
         # 闪烁效果（用于无敌状态等）
-        self.blink_interval = 0.1
+        self.blink_interval = 0.07
         self.blink_timer = 0
         self.visible = True
         self.blinking = False
