@@ -331,20 +331,21 @@ def icon_shield_up():
 
 
 def icon_axe():
-    """战斧：双刃斧头 + 木柄。"""
+    """战斧：单刃斧头 + 木柄，轮廓要够清楚（32px 下也要认得出）。"""
     def blade(d, v):
-        d.polygon([(16, 4), (29, 10), (26, 17), (16, 15)], fill=v)
-        d.polygon([(16, 4), (3, 10), (6, 17), (16, 15)], fill=v)
+        d.polygon([(14, 3), (27, 8), (27, 20), (14, 25)], fill=v)
     def handle(d, v):
-        d.rectangle([14, 12, 18, 30], fill=v)
+        d.rectangle([11, 5, 15, 29], fill=v)
+
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    img.alpha_composite(outlined(blade, STEEL))
-    img.alpha_composite(_simple(lambda d, v: (
-        d.polygon([(17, 6), (26, 10), (24, 14), (17, 12)], fill=v),
-        d.polygon([(15, 6), (6, 10), (8, 14), (15, 12)], fill=v),
-    ), WHITE))
     img.alpha_composite(outlined(handle, WOOD))
-    img.alpha_composite(_simple(lambda d, v: d.rectangle([15, 14, 17, 28], fill=v), WOOD_D))
+    img.alpha_composite(_simple(lambda d, v: d.rectangle([12, 5, 13, 28], fill=v), WOOD_D))
+    img.alpha_composite(outlined(blade, STEEL))
+    # 只给刃口一条亮线，别把整片刷白
+    img.alpha_composite(_simple(lambda d, v: (
+        d.polygon([(25, 9), (27, 14), (27, 18), (25, 21)], fill=v),
+    ), WHITE))
+    img.alpha_composite(_simple(lambda d, v: d.rectangle([14, 14, 27, 16], fill=v), STEEL_D))
     return img
 
 
