@@ -51,218 +51,74 @@ class PassiveUpgrade:
         self.levels = levels
         self.type = UpgradeType.PASSIVE
 
+
+# 被动表：(key, 名称, 作用属性, 图标, [(数值, 描述), ...])
+# 每级都是「绝对总量」，不是增量。
+PASSIVE_TABLE = [
+    ("health", "生命强化", "max_health", "max_health_up.png", [
+        (50, "生命上限 +50"), (100, "生命上限 +100"), (200, "生命上限 +200"),
+        (350, "生命上限 +350"), (550, "生命上限 +550")]),
+    ("speed", "迅捷", "speed", "speed_up.png", [
+        (0.10, "移动速度 +10%"), (0.20, "移动速度 +20%"), (0.32, "移动速度 +32%"),
+        (0.45, "移动速度 +45%"), (0.60, "移动速度 +60%")]),
+    ("health_regen", "生命回复", "health_regen", "heal_up.png", [
+        (0.5, "每秒回血 +0.5"), (1.0, "每秒回血 +1.0"), (1.8, "每秒回血 +1.8"),
+        (2.8, "每秒回血 +2.8"), (4.0, "每秒回血 +4.0")]),
+    ("luck", "幸运", "luck", "lucky_up.png", [
+        (0.10, "幸运 +10%"), (0.20, "幸运 +20%"), (0.35, "幸运 +35%"),
+        (0.50, "幸运 +50%"), (0.70, "幸运 +70%")]),
+    ("attack_power", "攻击力", "attack_power", "damage_up.png", [
+        (0.10, "攻击力 +10%"), (0.20, "攻击力 +20%"), (0.32, "攻击力 +32%"),
+        (0.45, "攻击力 +45%"), (0.60, "攻击力 +60%")]),
+    ("defense", "防御力", "defense", "defense_up.png", [
+        (0.05, "受到伤害 -5%"), (0.10, "受到伤害 -10%"), (0.16, "受到伤害 -16%"),
+        (0.22, "受到伤害 -22%"), (0.30, "受到伤害 -30%")]),
+    ("pickup_range", "拾取范围", "pickup_range", "absorb_up.png", [
+        (30, "拾取范围 +30"), (60, "拾取范围 +60"), (90, "拾取范围 +90"),
+        (130, "拾取范围 +130"), (180, "拾取范围 +180")]),
+    ("crit_chance", "暴击", "crit_chance", "crit_up.png", [
+        (0.05, "暴击率 +5%"), (0.10, "暴击率 +10%"), (0.16, "暴击率 +16%"),
+        (0.22, "暴击率 +22%"), (0.30, "暴击率 +30%")]),
+    ("element_power", "元素亲和", "element_power", "element_up.png", [
+        (0.10, "元素伤害 +10%"), (0.20, "元素伤害 +20%"), (0.32, "元素伤害 +32%"),
+        (0.45, "元素伤害 +45%"), (0.60, "元素伤害 +60%")]),
+    ("exp_multiplier", "经验获取", "exp_multiplier", "exp_up.png", [
+        (0.10, "经验获取 +10%"), (0.20, "经验获取 +20%"), (0.32, "经验获取 +32%"),
+        (0.45, "经验获取 +45%"), (0.60, "经验获取 +60%")]),
+    ("shield", "护盾", "shield", "shield_up.png", [
+        (20, "护盾 +20"), (40, "护盾 +40"), (65, "护盾 +65"),
+        (95, "护盾 +95"), (130, "护盾 +130")]),
+]
+
+
+def _build_passive(key, name, stat, icon, rows):
+    return PassiveUpgrade(
+        name=name, max_level=len(rows),
+        levels=[PassiveUpgradeLevel(name=name, level=i + 1,
+                                    effects={stat: value},
+                                    description=desc,
+                                    icon_path=f"images/ui/icons/{icon}")
+                for i, (value, desc) in enumerate(rows)])
+
+
 class UpgradeManager:
     def __init__(self):
         # 武器升级配置 - 现在从武器配置数据中加载
         self.weapon_upgrades = {}
         self._load_weapon_upgrades_from_config()
         
-        # 被动升级配置
-        self.passive_upgrades = {
-            'health': PassiveUpgrade(
-                name="生命强化",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="生命强化",
-                        level=1,
-                        effects={'max_health': 50},
-                        description="增加50点最大生命值",
-                        icon_path="images/ui/icons/max_health_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="生命强化",
-                        level=2,
-                        effects={'max_health': 100},
-                        description="增加100点最大生命值",
-                        icon_path="images/ui/icons/max_health_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="生命强化",
-                        level=3,
-                        effects={'max_health': 200},
-                        description="增加200点最大生命值",
-                        icon_path="images/ui/icons/max_health_up.png"
-                    )
-                ]
-            ),
-            'speed': PassiveUpgrade(
-                name="迅捷",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="迅捷",
-                        level=1,
-                        effects={'speed': 0.1},
-                        description="移动速度提升10%",
-                        icon_path="images/ui/icons/speed_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="迅捷",
-                        level=2,
-                        effects={'speed': 0.2},
-                        description="移动速度提升20%",
-                        icon_path="images/ui/icons/speed_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="迅捷",
-                        level=3,
-                        effects={'speed': 0.3},
-                        description="移动速度提升30%",
-                        icon_path="images/ui/icons/speed_up.png"
-                    )
-                ]
-            ),
-            'health_regen': PassiveUpgrade(
-                name="生命回复",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="生命回复",
-                        level=1,
-                        effects={'health_regen': 1},
-                        description="每秒回复1点生命值",
-                        icon_path="images/ui/icons/heal_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="生命回复",
-                        level=2,
-                        effects={'health_regen': 2},
-                        description="每秒回复2点生命值",
-                        icon_path="images/ui/icons/heal_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="生命回复",
-                        level=3,
-                        effects={'health_regen': 3},
-                        description="每秒回复3点生命值",
-                        icon_path="images/ui/icons/heal_up.png"
-                    )
-                ]
-            ),
-            'luck': PassiveUpgrade(
-                name="幸运",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="幸运",
-                        level=1,
-                        effects={'luck': 0.5},
-                        description="幸运值提升50%",
-                        icon_path="images/ui/icons/lucky_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="幸运",
-                        level=2,
-                        effects={'luck': 1},
-                        description="幸运值提升100%",
-                        icon_path="images/ui/icons/lucky_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="幸运",
-                        level=3,
-                        effects={'luck': 1.5},
-                        description="幸运值提升150%",
-                        icon_path="images/ui/icons/lucky_up.png"
-                    )
-                ]
-            ),
-            'attack_power': PassiveUpgrade(
-                name="攻击力",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="攻击力",
-                        level=1,
-                        effects={'attack_power': 0.1},
-                        description="攻击力提升10%",
-                        icon_path="images/ui/icons/damage_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="攻击力",
-                        level=2,
-                        effects={'attack_power': 0.2},
-                        description="攻击力提升20%",
-                        icon_path="images/ui/icons/damage_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="攻击力",
-                        level=3,
-                        effects={'attack_power': 0.3},
-                        description="攻击力提升30%",
-                        icon_path="images/ui/icons/damage_up.png"
-                    )
-                ]
-            ),
-            'defense': PassiveUpgrade(
-                name="防御力",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="防御力",
-                        level=1,
-                        effects={'defense': 0.1},
-                        description="防御力提升10%",
-                        icon_path="images/ui/icons/defense_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="防御力",
-                        level=2,
-                        effects={'defense': 0.2},
-                        description="防御力提升20%",
-                        icon_path="images/ui/icons/defense_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="防御力",
-                        level=3,
-                        effects={'defense': 0.3},
-                        description="防御力提升30%",
-                        icon_path="images/ui/icons/defense_up.png"
-                    )
-                ]
-            ),
-            'pickup_range': PassiveUpgrade(
-                name="拾取范围",
-                max_level=3,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="拾取范围",
-                        level=1,
-                        effects={'pickup_range': 25},
-                        description="拾取范围增加25",
-                        icon_path="images/ui/icons/absorb_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="拾取范围",
-                        level=2,
-                        effects={'pickup_range': 50},
-                        description="拾取范围增加50",
-                        icon_path="images/ui/icons/absorb_up.png"
-                    ),
-                    PassiveUpgradeLevel(
-                        name="拾取范围",
-                        level=3,
-                        effects={'pickup_range': 100},
-                        description="拾取范围增加100",
-                        icon_path="images/ui/icons/absorb_up.png"
-                    )
-                ]
-            ),
-            'coins': PassiveUpgrade(
-                name="金币奖励",
-                max_level=1,
-                levels=[
-                    PassiveUpgradeLevel(
-                        name="金币奖励",
-                        level=1,
-                        effects={'coins': 25},
-                        description="获得25金币",
-                        icon_path="images/ui/icons/coin.png"
-                    )
-                ]
-            )        
-        }
-        
+        # 被动升级配置：表驱动，5 级
+        # effects 里记的是「这一级的绝对值」而不是增量——calculate_stats 是逐条覆盖的
+        self.passive_upgrades = {key: _build_passive(key, name, stat, icon, rows)
+                                 for key, name, stat, icon, rows in PASSIVE_TABLE}
+        # 金币奖励是填充项：不可升级，抽到就给钱
+        self.passive_upgrades["coins"] = PassiveUpgrade(
+            name="金币奖励", max_level=1,
+            levels=[PassiveUpgradeLevel(name="金币奖励", level=1,
+                                        effects={"coins": 25},
+                                        description="获得 25 金币",
+                                        icon_path="images/ui/icons/coin.png")])
+
     def _load_weapon_upgrades_from_config(self):
         """从武器配置数据中加载武器升级信息"""
         for weapon_type, weapon_config in WEAPONS_CONFIG.items():
@@ -294,8 +150,15 @@ class UpgradeManager:
         Returns:
             list: 升级选项列表
         """
-        # 构建候选池
+        # 构建候选池：(权重, 选项)
+        # 池子从 39 涨到 85 个节点之后，纯均匀抽样会摊得太散，
+        # 所以要给「手上已有的武器/被动」更高权重，让构筑能收束。
         candidate_pool = []
+
+        W_EXISTING_WEAPON = 3.0
+        W_EXISTING_PASSIVE = 2.0
+        W_NEW_WEAPON = 1.2
+        W_NEW_PASSIVE = 1.0
         
         # 检查是否所有武器和被动都已满级
         all_weapons_maxed = True
@@ -335,7 +198,8 @@ class UpgradeManager:
                 if weapon.type in self.weapon_upgrades:
                     weapon_upgrade = self.weapon_upgrades[weapon.type]
                     if weapon.level < weapon_upgrade.max_level:
-                        candidate_pool.append(weapon_upgrade.levels[weapon.level])
+                        candidate_pool.append(
+                            (W_EXISTING_WEAPON, weapon_upgrade.levels[weapon.level]))
             
             # 添加现有被动的升级选项
             for passive_type in player.passives:
@@ -343,7 +207,8 @@ class UpgradeManager:
                     passive_upgrade = self.passive_upgrades[passive_type]
                     current_level = player.passive_levels.get(passive_type, 0)
                     if current_level < passive_upgrade.max_level:
-                        candidate_pool.append(passive_upgrade.levels[current_level])
+                        candidate_pool.append(
+                            (W_EXISTING_PASSIVE, passive_upgrade.levels[current_level]))
         else:
             # 添加所有武器选项
             for weapon_type, weapon_upgrade in self.weapon_upgrades.items():
@@ -352,10 +217,11 @@ class UpgradeManager:
                 if player_weapon:
                     # 如果武器未达到最高级，添加下一级升级选项
                     if player_weapon.level < weapon_upgrade.max_level:
-                        candidate_pool.append(weapon_upgrade.levels[player_weapon.level])
+                        candidate_pool.append(
+                            (W_EXISTING_WEAPON, weapon_upgrade.levels[player_weapon.level]))
                 elif not weapons_full:
                     # 如果武器槽未满，添加1级选项
-                    candidate_pool.append(weapon_upgrade.levels[0])
+                    candidate_pool.append((W_NEW_WEAPON, weapon_upgrade.levels[0]))
                     
             # 添加所有被动选项
             for passive_type, passive_upgrade in self.passive_upgrades.items():
@@ -364,10 +230,11 @@ class UpgradeManager:
                 if current_level > 0:
                     # 如果被动未达到最高级，添加下一级升级选项
                     if current_level < passive_upgrade.max_level:
-                        candidate_pool.append(passive_upgrade.levels[current_level])
+                        candidate_pool.append(
+                            (W_EXISTING_PASSIVE, passive_upgrade.levels[current_level]))
                 elif not passives_full:
                     # 如果被动槽未满，添加1级选项
-                    candidate_pool.append(passive_upgrade.levels[0])
+                    candidate_pool.append((W_NEW_PASSIVE, passive_upgrade.levels[0]))
         
         # 如果候选池为空，返回空列表
         if not candidate_pool:
@@ -375,12 +242,13 @@ class UpgradeManager:
         
         # 如果候选池数量小于count，则在空位添加金币奖励选项
         if len(candidate_pool) < count:
-            candidate_pool.append(coin_reward)
+            candidate_pool.append((1.0, coin_reward))
 
-        # 从候选池中随机选择指定数量的选项
-        selected_upgrades = random.sample(
-            candidate_pool,
-            min(len(candidate_pool), count)
-        )
-        
-        return selected_upgrades 
+        # 按权重不放回抽样
+        pool = list(candidate_pool)
+        selected = []
+        for _ in range(min(count, len(pool))):
+            weights = [w for w, _ in pool]
+            idx = random.choices(range(len(pool)), weights=weights, k=1)[0]
+            selected.append(pool.pop(idx)[1])
+        return selected

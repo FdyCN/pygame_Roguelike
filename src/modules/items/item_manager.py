@@ -1,5 +1,6 @@
 import random
 
+from ..resource_manager import resource_manager
 from .item import Item
 
 ELITE_TYPES = {"bat", "skull"}
@@ -13,6 +14,7 @@ class ItemManager:
         self.vacuum_timer = 0.0
         self.base_coin_drop_rate = 0.10
         self.base_health_drop_rate = 0.05
+        self.base_magnet_drop_rate = 0.006
 
     def spawn_item(self, x, y, enemy_type=None, player=None, elite=False):
         if enemy_type in ELITE_TYPES:
@@ -44,13 +46,18 @@ class ItemManager:
         if random.random() < self.base_coin_drop_rate * luck:
             self.items.append(Item(x + random.randint(-10, 10),
                                    y + random.randint(-10, 10), "coin"))
+        # 磁铁：稀有掉落，吃掉瞬间吸取全场掉落物
+        if random.random() < self.base_magnet_drop_rate * luck:
+            self.items.append(Item(x + random.randint(-10, 10),
+                                   y + random.randint(-10, 10), "magnet"))
         if random.random() < self.base_health_drop_rate * luck:
             self.items.append(Item(x + random.randint(-10, 10),
                                    y + random.randint(-10, 10), "health"))
 
     def vacuum(self, player, duration=1.0):
-        """升级时把场上所有掉落物吸过来（避免玩家为了捡东西往回跑）。"""
+        """吸取全场掉落物。只有磁铁道具能触发，升级不会自动吸。"""
         self.vacuum_timer = max(self.vacuum_timer, duration)
+        resource_manager.play_sound("level_up")
 
     def update(self, dt, player):
         self.vacuum_timer = max(0.0, self.vacuum_timer - dt)
@@ -58,6 +65,8 @@ class ItemManager:
         for item in list(self.items):
             item.update(dt, player, vacuum=vacuum)
             if item.collected:
+                if item.item_type == "magnet":
+                    self.vacuum(player, 0.9)
                 self.items.remove(item)
 
     def render(self, screen, camera_x, camera_y, screen_center_x, screen_center_y):

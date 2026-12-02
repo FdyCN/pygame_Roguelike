@@ -30,6 +30,13 @@ class HealthComponent(Component):
         self.health = max_health
         self.defense = defense
         self.health_regen = health_regen
+
+        # 护盾：先于生命值被消耗，脱战一段时间后自动回满
+        self.max_shield = 0.0
+        self.shield = 0.0
+        self.shield_regen = 6.0
+        self.shield_delay = 5.0
+        self.shield_timer = 0.0
         
         # 受伤和无敌状态
         self.hurt_timer = 0
@@ -57,6 +64,13 @@ class HealthComponent(Component):
         if self.health < self.max_health and self.health_regen > 0:
             self.health = min(self.max_health, self.health + self.health_regen * dt)
             
+        # 护盾回复：脱战 shield_delay 秒后开始
+        if self.max_shield > 0:
+            self.shield_timer = max(0.0, self.shield_timer - dt)
+            if self.shield_timer <= 0 and self.shield < self.max_shield:
+                self.shield = min(self.max_shield,
+                                  self.shield + self.shield_regen * dt)
+
         # 更新受伤状态
         if self.hurt_timer > 0:
             self.hurt_timer -= dt
@@ -88,6 +102,21 @@ class HealthComponent(Component):
             
         # 计算实际伤害（考虑防御力）
         actual_damage = amount * (1 - self.defense)
+
+        # 护盾先扛
+        if self.shield > 0:
+            absorbed = min(self.shield, actual_damage)
+            self.shield -= absorbed
+            actual_damage -= absorbed
+            self.shield_timer = self.shield_delay
+            if actual_damage <= 0:
+                self.hurt_timer = self.hurt_duration
+                self.start_invincibility(self.invincible_duration * 0.5)
+                if self.on_damaged:
+                    self.on_damaged(absorbed)
+                return True
+        else:
+            self.shield_timer = self.shield_delay
         self.health = max(0, self.health - actual_damage)
         
         # 设置受伤状态

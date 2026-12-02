@@ -84,6 +84,10 @@ class Player(pygame.sprite.Sprite):
         # 其他属性（兼容旧接口）
         self.pickup_range = base_stats["pickup_range"]
         self.attack_power = base_stats["attack_power"]
+        self.crit_chance = base_stats.get("crit_chance", 0.0)
+        self.element_power = base_stats.get("element_power", 0.0)
+        self.health_component.max_shield = base_stats.get("shield", 0.0)
+        self.health_component.shield = self.health_component.max_shield
         
     def _on_damaged(self, amount):
         """受伤回调"""
@@ -111,6 +115,13 @@ class Player(pygame.sprite.Sprite):
         # 更新其他属性
         self.pickup_range = final_stats["pickup_range"]
         self.attack_power = final_stats["attack_power"]
+        self.crit_chance = final_stats.get("crit_chance", 0.0)
+        self.element_power = final_stats.get("element_power", 0.0)
+
+        old_shield = self.health_component.max_shield
+        self.health_component.max_shield = final_stats.get("shield", 0.0)
+        if self.health_component.max_shield > old_shield:
+            self.health_component.shield += self.health_component.max_shield - old_shield
         
         # 更新武器攻击力
         self.weapon_manager.apply_attack_power(self.attack_power)

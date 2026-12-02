@@ -29,7 +29,7 @@ class Weapon:
     # 暴击：基础 4%，每点幸运 +3%，上限 30%
     CRIT_BASE = 0.04
     CRIT_PER_LUCK = 0.03
-    CRIT_CAP = 0.30
+    CRIT_CAP = 0.75
     CRIT_MULT = 2.0
 
     def __init__(self, player, weapon_type):
@@ -75,7 +75,8 @@ class Weapon:
 
     def crit_chance(self):
         luck = getattr(self.player, "luck", 1.0) or 1.0
-        return min(self.CRIT_CAP, self.CRIT_BASE + self.CRIT_PER_LUCK * max(0.0, luck - 1.0))
+        bonus = getattr(self.player, "crit_chance", 0.0)
+        return min(self.CRIT_CAP, self.CRIT_BASE + self.CRIT_PER_LUCK * max(0.0, luck - 1.0) + bonus)
 
     def roll_crit(self):
         import random
@@ -118,9 +119,12 @@ class Weapon:
         if crit is None:
             crit = self.roll_crit()
         damage = base_damage * (self.CRIT_MULT if crit else 1.0)
-        # 同元素抗性：火怪吃火伤 -30%，逼玩家换元素
-        if self.element and getattr(enemy, "element", None) == self.element:
-            damage *= 0.7
+        if self.element:
+            # 元素亲和被动：只加成元素武器
+            damage *= 1.0 + getattr(self.player, "element_power", 0.0)
+            # 同元素抗性：火怪吃火伤 -30%，逼玩家换元素
+            if getattr(enemy, "element", None) == self.element:
+                damage *= 0.7
         dealt = enemy.take_damage(damage, crit=crit, quiet=quiet)
         if dealt and self.element:
             from ..elements import apply_element

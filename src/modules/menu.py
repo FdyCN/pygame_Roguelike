@@ -16,6 +16,13 @@ STAT_LABELS = {
     "attack_power": "攻击力",
     "luck": "幸运",
     "coins": "金币",
+    "crit_chance": "暴击率",
+    "element_power": "元素伤害",
+    "shield": "护盾",
+    "radius": "范围",
+    "range": "射程",
+    "slow_percent": "减速",
+    "freeze_duration": "冰冻时长",
     "damage": "伤害",
     "attack_speed": "攻速",
     "projectile_speed": "弹速",
@@ -53,6 +60,10 @@ def _fmt_effect(stat, value):
     label = STAT_LABELS.get(key, key)
     if isinstance(value, bool):
         return f"{label}: {'是' if value else '否'}"
+    # 这几种是「0.15 = 15%」的比率，显示成百分比更好读
+    if key in ("crit_chance", "element_power", "defense", "luck", "attack_power",
+               "speed") and isinstance(value, (int, float)):
+        return f"{label}: {value * 100:g}%"
     suffix = VALUE_SUFFIX.get(key, "")
     if isinstance(value, float):
         return f"{label}: {value:g}{suffix}"

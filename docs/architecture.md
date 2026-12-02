@@ -59,14 +59,14 @@ UI 单独用原分辨率，保证字体清晰。
 
 | 想加 | 做什么 | 要改几个文件 |
 |---|---|---|
-| **一把武器** | `weapons_data.py` 加一段配置 + `tools/build_icons.py` 加一个图标函数 | 2 |
+| **一把武器** | `weapons_data.py` 加一段配置（5 级）+ `tools/build_icons.py` 加一个图标函数 | 2 |
 | **一种敌人** | `enemy_config.py` 加一段 + 一张精灵图（`tools/fetch_assets.py` 里登记） | 1~2 |
 | **一种元素 / 反应** | `elements.py` 的 `ELEMENTS` / `REACTIONS` 加条目 | 1 |
 | **一个英雄** | `hero_config.py` 加一条 | 1 |
 | **一张地图** | `tools/build_world.py` 加一套色板，或在 Tiled 里画完放进 `assets/maps/`，再在 `maps_config.py` 登记 | 1~2 |
 | **一个被动** | `upgrade_system.py` 的 `passive_upgrades` 加一条 | 1 |
 
-武器有 5 种行为原型，不用写新类：
+10 把武器都只是配置，共用 5 种行为原型，不用写新类：
 
 ```
 projectile  单发/多发直线      spread   扇形散射

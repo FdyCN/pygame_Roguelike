@@ -17,6 +17,8 @@ from .weapon_stats import WeaponStatType as S
 PROJ_KNIFE = {"sprite": "images/projectiles/knife.png", "spin": True}
 PROJ_FIRE = {"sprite": "images/projectiles/fireball.png", "homing": True, "explode": True}
 PROJ_ICE = {"sprite": "images/projectiles/nova.png", "homing": True, "explode": True}
+PROJ_AXE = {"sprite": "images/projectiles/axe.png", "spin": True}
+PROJ_THUNDER = {"sprite": "images/projectiles/orb.png", "homing": True, "explode": True}
 
 WEAPONS_CONFIG = {
     # ---------------- 飞刀：物理、多发扇形、后期穿透 ----------------
@@ -27,7 +29,7 @@ WEAPONS_CONFIG = {
         "element": None,
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
-        "max_level": 3,
+        "max_level": 5,
         "levels": [
             {
                 "level": 1,
@@ -68,6 +70,36 @@ WEAPONS_CONFIG = {
                 },
                 "description": "飞刀可穿透 4 个敌人，伤害提升",
             },
+            {
+                "level": 4,
+                "effects": {
+                    S.DAMAGE: 58,
+                    S.ATTACK_SPEED: 2.0,
+                    S.PROJECTILE_SPEED: 350,
+                    S.PROJECTILES_PER_CAST: 3,
+                    S.SPREAD_ANGLE: 26,
+                    S.LIFETIME: 1.40,
+                    S.CAN_PENETRATE: True,
+                    S.MAX_PENETRATION: 3,
+                    S.PENETRATION_DAMAGE_REDUCTION: 0.15,
+                },
+                "description": "三刀齐发，扇形更宽",
+            },
+            {
+                "level": 5,
+                "effects": {
+                    S.DAMAGE: 74,
+                    S.ATTACK_SPEED: 2.2,
+                    S.PROJECTILE_SPEED: 360,
+                    S.PROJECTILES_PER_CAST: 3,
+                    S.SPREAD_ANGLE: 26,
+                    S.LIFETIME: 1.45,
+                    S.CAN_PENETRATE: True,
+                    S.MAX_PENETRATION: 5,
+                    S.PENETRATION_DAMAGE_REDUCTION: 0.10,
+                },
+                "description": "三刀穿透五个目标，几乎不衰减",
+            },
         ],
     },
 
@@ -79,7 +111,7 @@ WEAPONS_CONFIG = {
         "element": "fire",
         "fire_sound": "fireball_cast",
         "projectile": PROJ_FIRE,
-        "max_level": 3,
+        "max_level": 5,
         "levels": [
             {
                 "level": 1,
@@ -120,6 +152,34 @@ WEAPONS_CONFIG = {
                 },
                 "description": "范围更大、烧得更久、冷却更短",
             },
+            {
+                "level": 4,
+                "effects": {
+                    S.DAMAGE: 56,
+                    S.ATTACK_SPEED: 1.0,
+                    S.PROJECTILE_SPEED: 290,
+                    S.EXPLOSION_RADIUS: 98,
+                    S.BURN_DURATION: 5,
+                    S.BURN_DAMAGE: 18,
+                    S.LIFETIME: 1.7,
+                },
+                "description": "爆炸范围大幅提升，点燃更痛",
+            },
+            {
+                "level": 5,
+                "effects": {
+                    S.DAMAGE: 72,
+                    S.ATTACK_SPEED: 1.0,
+                    S.PROJECTILE_SPEED: 300,
+                    S.PROJECTILES_PER_CAST: 2,
+                    S.SPREAD_ANGLE: 16,
+                    S.EXPLOSION_RADIUS: 104,
+                    S.BURN_DURATION: 6,
+                    S.BURN_DAMAGE: 24,
+                    S.LIFETIME: 1.75,
+                },
+                "description": "一次两发，双份爆燃",
+            },
         ],
     },
 
@@ -131,7 +191,7 @@ WEAPONS_CONFIG = {
         "element": "ice",
         "fire_sound": "frost_nova_cast",
         "projectile": PROJ_ICE,
-        "max_level": 3,
+        "max_level": 5,
         "levels": [
             {
                 "level": 1,
@@ -172,6 +232,34 @@ WEAPONS_CONFIG = {
                 },
                 "description": "几乎把敌人钉在原地",
             },
+            {
+                "level": 4,
+                "effects": {
+                    S.DAMAGE: 48,
+                    S.ATTACK_SPEED: 1.0,
+                    S.PROJECTILE_SPEED: 310,
+                    S.EXPLOSION_RADIUS: 92,
+                    S.SLOW_PERCENT: 65,
+                    S.FREEZE_DURATION: 5,
+                    S.LIFETIME: 1.7,
+                },
+                "description": "冰爆范围与减速继续提升",
+            },
+            {
+                "level": 5,
+                "effects": {
+                    S.DAMAGE: 62,
+                    S.ATTACK_SPEED: 1.0,
+                    S.PROJECTILE_SPEED: 320,
+                    S.PROJECTILES_PER_CAST: 2,
+                    S.SPREAD_ANGLE: 18,
+                    S.EXPLOSION_RADIUS: 98,
+                    S.SLOW_PERCENT: 70,
+                    S.FREEZE_DURATION: 6,
+                    S.LIFETIME: 1.75,
+                },
+                "description": "双发冰锥，命中几乎冻结",
+            },
         ],
     },
 
@@ -182,7 +270,7 @@ WEAPONS_CONFIG = {
         "archetype": "aura",
         "element": "poison",
         "aura": {"color": (150, 210, 100)},
-        "max_level": 3,
+        "max_level": 5,
         "levels": [
             {
                 "level": 1,
@@ -199,6 +287,24 @@ WEAPONS_CONFIG = {
                 "effects": {S.DAMAGE: 16, S.ATTACK_SPEED: 3.8, S.RADIUS: 78},
                 "description": "毒雾蔓延得更远、更浓",
             },
+            {
+                "level": 4,
+                "effects": {
+                    S.DAMAGE: 21,
+                    S.ATTACK_SPEED: 4.2,
+                    S.RADIUS: 88,
+                },
+                "description": "毒雾几乎罩住半个屏幕",
+            },
+            {
+                "level": 5,
+                "effects": {
+                    S.DAMAGE: 28,
+                    S.ATTACK_SPEED: 4.5,
+                    S.RADIUS: 100,
+                },
+                "description": "毒雾浓度拉满，站进去就是死",
+            },
         ],
     },
 
@@ -213,7 +319,7 @@ WEAPONS_CONFIG = {
             "orbit_radius": 46,
             "orbit_speed": 2.8,
         },
-        "max_level": 3,
+        "max_level": 5,
         "levels": [
             {
                 "level": 1,
@@ -242,6 +348,24 @@ WEAPONS_CONFIG = {
                 },
                 "description": "三把环刃，清场利器",
             },
+            {
+                "level": 4,
+                "effects": {
+                    S.DAMAGE: 34,
+                    S.PROJECTILES_PER_CAST: 4,
+                    S.ATTACK_SPEED: 1.0,
+                },
+                "description": "四把环刃，转速与命中率提升",
+            },
+            {
+                "level": 5,
+                "effects": {
+                    S.DAMAGE: 44,
+                    S.PROJECTILES_PER_CAST: 5,
+                    S.ATTACK_SPEED: 1.0,
+                },
+                "description": "五把环刃，一圈血肉磨盘",
+            },
         ],
     },
 
@@ -252,7 +376,7 @@ WEAPONS_CONFIG = {
         "archetype": "beam",
         "element": "thunder",
         "beam": {"color": (200, 160, 255), "range": 300, "width": 9},
-        "max_level": 3,
+        "max_level": 5,
         "levels": [
             {
                 "level": 1,
@@ -269,6 +393,171 @@ WEAPONS_CONFIG = {
                 "effects": {S.DAMAGE: 84, S.ATTACK_SPEED: 1.1},
                 "description": "雷光更粗更强",
             },
+            {
+                "level": 4,
+                "effects": {
+                    S.DAMAGE: 112,
+                    S.ATTACK_SPEED: 1.25,
+                    S.RANGE: 320,
+                },
+                "description": "雷光更粗、射程更远",
+            },
+            {
+                "level": 5,
+                "effects": {
+                    S.DAMAGE: 150,
+                    S.ATTACK_SPEED: 1.4,
+                    S.RANGE: 340,
+                    S.MAX_PENETRATION: 99,
+                },
+                "description": "一道雷光贯穿整条直线",
+            },
+        ],
+    },
+
+    "axe": {
+        "name": "战斧",
+        "icon_path": "images/ui/icons/axe.png",
+        "archetype": "spread",
+        "element": None,
+        "fire_sound": "knife_throw",
+        "projectile": PROJ_AXE,
+        "max_level": 5,
+        "levels": [
+            {"level": 1, "effects": {
+                S.DAMAGE: 90, S.ATTACK_SPEED: 0.85, S.PROJECTILE_SPEED: 290,
+                S.PROJECTILES_PER_CAST: 1, S.SPREAD_ANGLE: 0, S.LIFETIME: 1.4,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 2,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.2},
+             "description": "又慢又重，一刀顶三刀"},
+            {"level": 2, "effects": {
+                S.DAMAGE: 105, S.ATTACK_SPEED: 0.9, S.PROJECTILE_SPEED: 300,
+                S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 22, S.LIFETIME: 1.45,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 2,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.2},
+             "description": "双斧齐飞"},
+            {"level": 3, "effects": {
+                S.DAMAGE: 125, S.ATTACK_SPEED: 0.95, S.PROJECTILE_SPEED: 310,
+                S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 22, S.LIFETIME: 1.5,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 3,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.15},
+             "description": "穿透三个目标"},
+            {"level": 4, "effects": {
+                S.DAMAGE: 150, S.ATTACK_SPEED: 1.0, S.PROJECTILE_SPEED: 320,
+                S.PROJECTILES_PER_CAST: 3, S.SPREAD_ANGLE: 30, S.LIFETIME: 1.55,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 3,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.15},
+             "description": "三斧横扫"},
+            {"level": 5, "effects": {
+                S.DAMAGE: 190, S.ATTACK_SPEED: 1.05, S.PROJECTILE_SPEED: 330,
+                S.PROJECTILES_PER_CAST: 3, S.SPREAD_ANGLE: 30, S.LIFETIME: 1.6,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 5,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.1},
+             "description": "三斧穿透五个目标，伤害爆炸"},
+        ],
+    },
+
+    "poison_dart": {
+        "name": "毒镖",
+        "icon_path": "images/ui/icons/poison_dart.png",
+        "archetype": "spread",
+        "element": "poison",
+        "fire_sound": "knife_throw",
+        "projectile": PROJ_KNIFE,
+        "max_level": 5,
+        "levels": [
+            {"level": 1, "effects": {
+                S.DAMAGE: 22, S.ATTACK_SPEED: 2.2, S.PROJECTILE_SPEED: 420,
+                S.PROJECTILES_PER_CAST: 1, S.SPREAD_ANGLE: 0, S.LIFETIME: 1.0},
+             "description": "又快又薄的毒镖，叠毒"},
+            {"level": 2, "effects": {
+                S.DAMAGE: 26, S.ATTACK_SPEED: 2.4, S.PROJECTILE_SPEED: 430,
+                S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 18, S.LIFETIME: 1.05},
+             "description": "双镖齐射"},
+            {"level": 3, "effects": {
+                S.DAMAGE: 32, S.ATTACK_SPEED: 2.6, S.PROJECTILE_SPEED: 440,
+                S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 18, S.LIFETIME: 1.1,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 2,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.25},
+             "description": "可穿透两个目标"},
+            {"level": 4, "effects": {
+                S.DAMAGE: 40, S.ATTACK_SPEED: 2.8, S.PROJECTILE_SPEED: 450,
+                S.PROJECTILES_PER_CAST: 3, S.SPREAD_ANGLE: 24, S.LIFETIME: 1.15,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 2,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.25},
+             "description": "三向毒镖，铺开一片毒"},
+            {"level": 5, "effects": {
+                S.DAMAGE: 50, S.ATTACK_SPEED: 3.0, S.PROJECTILE_SPEED: 460,
+                S.PROJECTILES_PER_CAST: 3, S.SPREAD_ANGLE: 24, S.LIFETIME: 1.2,
+                S.CAN_PENETRATE: True, S.MAX_PENETRATION: 4,
+                S.PENETRATION_DAMAGE_REDUCTION: 0.2},
+             "description": "三向穿透，毒上加毒"},
+        ],
+    },
+
+    "frost_ring": {
+        "name": "冰霜领域",
+        "icon_path": "images/ui/icons/frost_ring.png",
+        "archetype": "aura",
+        "element": "ice",
+        "fire_sound": "frost_nova_cast",
+        "max_level": 5,
+        "levels": [
+            {"level": 1, "effects": {
+                S.DAMAGE: 10, S.ATTACK_SPEED: 3.5, S.RADIUS: 64,
+                S.SLOW_PERCENT: 35, S.FREEZE_DURATION: 1.5},
+             "description": "脚下结霜，范围内敌人被冻慢"},
+            {"level": 2, "effects": {
+                S.DAMAGE: 14, S.ATTACK_SPEED: 3.8, S.RADIUS: 72,
+                S.SLOW_PERCENT: 45, S.FREEZE_DURATION: 2.0},
+             "description": "范围与减速提升"},
+            {"level": 3, "effects": {
+                S.DAMAGE: 19, S.ATTACK_SPEED: 4.1, S.RADIUS: 82,
+                S.SLOW_PERCENT: 55, S.FREEZE_DURATION: 2.5},
+             "description": "冰面扩大，敌人几乎挪不动"},
+            {"level": 4, "effects": {
+                S.DAMAGE: 25, S.ATTACK_SPEED: 4.4, S.RADIUS: 92,
+                S.SLOW_PERCENT: 65, S.FREEZE_DURATION: 3.0},
+             "description": "寒霜刺骨"},
+            {"level": 5, "effects": {
+                S.DAMAGE: 32, S.ATTACK_SPEED: 4.8, S.RADIUS: 104,
+                S.SLOW_PERCENT: 75, S.FREEZE_DURATION: 3.5},
+             "description": "移动的冰河时代"},
+        ],
+    },
+
+    "thunder_orb": {
+        "name": "雷球",
+        "icon_path": "images/ui/icons/thunder_orb.png",
+        "archetype": "projectile",
+        "element": "thunder",
+        "fire_sound": "fireball_cast",
+        "projectile": PROJ_THUNDER,
+        "max_level": 5,
+        "levels": [
+            {"level": 1, "effects": {
+                S.DAMAGE: 24, S.ATTACK_SPEED: 1.6, S.PROJECTILE_SPEED: 340,
+                S.EXPLOSION_RADIUS: 48, S.LIFETIME: 1.5},
+             "description": "追踪雷球，命中炸开小电弧"},
+            {"level": 2, "effects": {
+                S.DAMAGE: 30, S.ATTACK_SPEED: 1.75, S.PROJECTILE_SPEED: 350,
+                S.EXPLOSION_RADIUS: 56, S.LIFETIME: 1.55},
+             "description": "电弧更密集"},
+            {"level": 3, "effects": {
+                S.DAMAGE: 38, S.ATTACK_SPEED: 1.9, S.PROJECTILE_SPEED: 360,
+                S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 14,
+                S.EXPLOSION_RADIUS: 62, S.LIFETIME: 1.6},
+             "description": "双球齐发"},
+            {"level": 4, "effects": {
+                S.DAMAGE: 46, S.ATTACK_SPEED: 2.1, S.PROJECTILE_SPEED: 370,
+                S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 14,
+                S.EXPLOSION_RADIUS: 72, S.LIFETIME: 1.65},
+             "description": "爆发范围扩大"},
+            {"level": 5, "effects": {
+                S.DAMAGE: 58, S.ATTACK_SPEED: 2.3, S.PROJECTILE_SPEED: 380,
+                S.PROJECTILES_PER_CAST: 3, S.SPREAD_ANGLE: 20,
+                S.EXPLOSION_RADIUS: 80, S.LIFETIME: 1.7},
+             "description": "三球齐发，满屏电光"},
         ],
     },
 }

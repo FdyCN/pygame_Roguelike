@@ -13,6 +13,34 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 import pygame  # noqa: E402
 
+def _pick_upgrade(game, options):
+    """测试机器人选升级：优先练已有武器，其次新武器和输出被动。"""
+    from modules.upgrade_system import WeaponUpgradeLevel
+
+    owned = {w.type: w.level for w in game.player.weapons}
+    offense = {"attack_power", "crit_chance", "element_power", "speed"}
+
+    def score(opt):
+        name = type(opt).__name__
+        if isinstance(opt, WeaponUpgradeLevel):
+            # 已有武器的下一级
+            for t, lv in owned.items():
+                if opt.level == lv + 1:
+                    return 100
+            if len(owned) < 3:
+                return 60
+            return 30
+        # 被动
+        effects = getattr(opt, "effects", {})
+        if any(k in offense for k in effects):
+            return 50
+        if "max_health" in effects or "health_regen" in effects:
+            return 40
+        return 20
+
+    return max(options, key=score)
+
+
 def _kite(game):
     """很笨的自动走位：离敌人远，安全时去捡东西。只为截图别站着挨打。"""
     import math

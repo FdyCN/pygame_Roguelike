@@ -268,6 +268,135 @@ def icon_coin():
     return img
 
 
+def icon_crit_up():
+    """暴击：准星 + 火花。"""
+    def ring(d, v):
+        d.arc([5, 5, 27, 27], start=0, end=360, width=3, fill=v)
+    def cross(d, v):
+        d.rectangle([15, 1, 17, 9], fill=v)
+        d.rectangle([15, 23, 17, 31], fill=v)
+        d.rectangle([1, 15, 9, 17], fill=v)
+        d.rectangle([23, 15, 31, 17], fill=v)
+    def core(d, v):
+        d.ellipse([12, 12, 20, 20], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(ring, RED))
+    img.alpha_composite(_simple(cross, GOLD))
+    img.alpha_composite(_simple(core, (0xff, 0xe7, 0x9a)))
+    return img
+
+
+def icon_element_up():
+    """元素亲和：三色宝珠。"""
+    def orb(d, v):
+        d.ellipse([8, 8, 24, 24], fill=v)
+    def flame(d, v):
+        d.polygon([(16, 3), (21, 11), (16, 15), (11, 11)], fill=v)
+    def shard(d, v):
+        d.polygon([(16, 29), (20, 22), (16, 18), (12, 22)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(orb, VIOLET))
+    img.alpha_composite(_simple(lambda d, v: d.ellipse([11, 11, 21, 21], fill=v), (0xd9, 0xc4, 0xff)))
+    img.alpha_composite(_simple(flame, ORANGE))
+    img.alpha_composite(_simple(shard, ICE))
+    return img
+
+
+def icon_exp_up():
+    """经验：向上箭头 + 星点。"""
+    def arrow(d, v):
+        d.polygon([(16, 3), (27, 16), (21, 16), (21, 28), (11, 28), (11, 16), (5, 16)], fill=v)
+    def spark(d, v):
+        d.rectangle([25, 4, 28, 7], fill=v)
+        d.rectangle([3, 24, 6, 27], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(arrow, GREEN))
+    img.alpha_composite(_simple(lambda d, v: d.rectangle([13, 14, 19, 26], fill=v), (0xc6, 0xf0, 0x8a)))
+    img.alpha_composite(_simple(spark, YELLOW))
+    return img
+
+
+def icon_shield_up():
+    """护盾：六边形力场。"""
+    def hexa(d, v):
+        d.polygon([(16, 2), (28, 9), (28, 23), (16, 30), (4, 23), (4, 9)], fill=v)
+    def inner(d, v):
+        d.polygon([(16, 7), (23, 11), (23, 21), (16, 25), (9, 21), (9, 11)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(hexa, (0x4f, 0x8f, 0xc9)))
+    img.alpha_composite(_simple(inner, (0x9f, 0xd2, 0xf2)))
+    img.alpha_composite(_simple(lambda d, v: d.polygon(
+        [(16, 10), (20, 12), (20, 19), (16, 22), (12, 19), (12, 12)], fill=v), (0xe4, 0xf5, 0xff)))
+    return img
+
+
+def icon_axe():
+    """战斧：双刃斧头 + 木柄。"""
+    def blade(d, v):
+        d.polygon([(16, 4), (29, 10), (26, 17), (16, 15)], fill=v)
+        d.polygon([(16, 4), (3, 10), (6, 17), (16, 15)], fill=v)
+    def handle(d, v):
+        d.rectangle([14, 12, 18, 30], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(blade, STEEL))
+    img.alpha_composite(_simple(lambda d, v: (
+        d.polygon([(17, 6), (26, 10), (24, 14), (17, 12)], fill=v),
+        d.polygon([(15, 6), (6, 10), (8, 14), (15, 12)], fill=v),
+    ), WHITE))
+    img.alpha_composite(outlined(handle, WOOD))
+    img.alpha_composite(_simple(lambda d, v: d.rectangle([15, 14, 17, 28], fill=v), WOOD_D))
+    return img
+
+
+def icon_poison_dart():
+    """毒镖：细长箭身 + 绿色毒尖。"""
+    def body(d, v):
+        d.polygon([(28, 4), (14, 16), (10, 14), (12, 10)], fill=v)
+    def tip(d, v):
+        d.polygon([(28, 4), (24, 6), (26, 9)], fill=v)
+    def tail(d, v):
+        d.polygon([(6, 18), (12, 12), (14, 20)], fill=v)
+    def drop(d, v):
+        d.ellipse([2, 22, 7, 27], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(body, STEEL))
+    img.alpha_composite(_simple(tip, (0x8e, 0xd8, 0x5c)))
+    img.alpha_composite(outlined(tail, MOSS))
+    img.alpha_composite(_simple(drop, (0xb6, 0xf0, 0x76)))
+    return img
+
+
+def icon_frost_ring():
+    """冰霜领域：一圈冰刺围绕中心。"""
+    def ring(d, v):
+        d.arc([3, 3, 29, 29], start=0, end=360, width=5, fill=v)
+    def core(d, v):
+        d.ellipse([11, 11, 21, 21], fill=v)
+    def spikes(d, v):
+        d.polygon([(16, 0), (19, 7), (13, 7)], fill=v)
+        d.polygon([(16, 32), (19, 25), (13, 25)], fill=v)
+        d.polygon([(0, 16), (7, 13), (7, 19)], fill=v)
+        d.polygon([(32, 16), (25, 13), (25, 19)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(ring, ICE_D))
+    img.alpha_composite(_simple(spikes, ICE))
+    img.alpha_composite(_simple(core, (0xd8, 0xf0, 0xff)))
+    return img
+
+
+def icon_thunder_orb():
+    """雷球：紫球 + 电弧。"""
+    def orb(d, v):
+        d.ellipse([7, 7, 25, 25], fill=v)
+    def bolt(d, v):
+        d.polygon([(16, 2), (10, 13), (15, 13), (12, 22), (22, 10), (17, 10)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(orb, VIOLET_D))
+    img.alpha_composite(_simple(lambda d, v: d.ellipse([10, 10, 22, 22], fill=v), VIOLET))
+    img.alpha_composite(_simple(bolt, (0xf6, 0xef, 0xff)))
+    return img
+
+
 ICONS = {
     "knife": icon_knife,
     "fireball": icon_fireball,
@@ -280,6 +409,14 @@ ICONS = {
     "defense_up": icon_shield,
     "absorb_up": icon_magnet,
     "coin": icon_coin,
+    "crit_up": icon_crit_up,
+    "element_up": icon_element_up,
+    "exp_up": icon_exp_up,
+    "shield_up": icon_shield_up,
+    "axe": icon_axe,
+    "poison_dart": icon_poison_dart,
+    "frost_ring": icon_frost_ring,
+    "thunder_orb": icon_thunder_orb,
     "poison_cloud": icon_poison_cloud,
     "orbit_blade": icon_orbit_blade,
     "thunder_beam": icon_thunder_beam,
@@ -319,6 +456,10 @@ EF_FRAMES = 8
 def _burst(kind):
     if kind == "fire":
         ramp = [YELLOW, ORANGE, (0xc0, 0x50, 0x2a), (0x5e, 0x22, 0x2c)]
+    elif kind == "poison":
+        ramp = [(0xd6, 0xf5, 0x9a), (0x8e, 0xd8, 0x5c), (0x4c, 0x8a, 0x33), (0x24, 0x46, 0x1e)]
+    elif kind == "thunder":
+        ramp = [(0xf6, 0xef, 0xff), VIOLET, VIOLET_D, (0x2a, 0x1c, 0x44)]
     else:
         ramp = [(0xd8, 0xf0, 0xff), ICE, ICE_D, (0x24, 0x3c, 0x62)]
 
@@ -359,7 +500,8 @@ def _burst(kind):
 
 def build_effects():
     os.makedirs(EFFECT_DIR, exist_ok=True)
-    for kind, name in (("fire", "fire_burst.png"), ("ice", "ice_burst.png")):
+    for kind, name in (("fire", "fire_burst.png"), ("ice", "ice_burst.png"),
+                       ("poison", "poison_burst.png"), ("thunder", "thunder_burst.png")):
         sheet = _burst(kind)
         sheet.save(os.path.join(EFFECT_DIR, name))
         print("  ", name)
@@ -479,10 +621,59 @@ def _simple_shape(draw_fn, color, size):
     return img
 
 
+def proj_axe():
+    """飞出去的斧头：斧刃 + 短柄。"""
+    w, h = 20, 20
+    img = _canvas(w, h)
+
+    def head(d, v):
+        d.polygon([(6, 2), (16, 5), (14, 11), (6, 9)], fill=v)
+        d.polygon([(4, 4), (9, 9), (4, 13)], fill=v)
+
+    def handle(d, v):
+        d.rectangle([8, 10, 11, 18], fill=v)
+
+    def shine(d, v):
+        d.line([(7, 4), (14, 6)], fill=v)
+
+    img.alpha_composite(_outline_shape(head, (w, h)))
+    img.alpha_composite(_simple_shape(head, STEEL, (w, h)))
+    img.alpha_composite(_simple_shape(shine, WHITE, (w, h)))
+    img.alpha_composite(_outline_shape(handle, (w, h)))
+    img.alpha_composite(_simple_shape(handle, WOOD, (w, h)))
+    return img
+
+
+def proj_orb():
+    """雷球：紫核 + 电弧外环。"""
+    w, h = 16, 16
+    img = _canvas(w, h)
+
+    def core(d, v):
+        d.ellipse([4, 4, 12, 12], fill=v)
+
+    def glow(d, v):
+        d.arc([1, 1, 15, 15], start=0, end=360, width=2, fill=v)
+
+    def spark(d, v):
+        d.point((8, 0), fill=v)
+        d.point((8, 15), fill=v)
+        d.point((0, 8), fill=v)
+        d.point((15, 8), fill=v)
+
+    img.alpha_composite(_outline_shape(core, (w, h)))
+    img.alpha_composite(_simple_shape(core, VIOLET, (w, h)))
+    img.alpha_composite(_simple_shape(glow, (0xd9, 0xc4, 0xff), (w, h)))
+    img.alpha_composite(_simple_shape(spark, (0xf6, 0xef, 0xff), (w, h)))
+    return img
+
+
 PROJECTILES = {
     "knife": proj_knife,
     "fireball": proj_fireball,
     "nova": proj_nova,
+    "axe": proj_axe,
+    "orb": proj_orb,
 }
 
 

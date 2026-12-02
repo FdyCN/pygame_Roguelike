@@ -54,6 +54,42 @@ def _outlined(frames, color=(18, 20, 28)):
     return out
 
 
+_MAGNET_CACHE = None
+
+
+def _magnet_frames():
+    """画一个 U 形磁铁（PA 素材里没有现成的）。16x16 画完放大 2 倍。"""
+    global _MAGNET_CACHE
+    if _MAGNET_CACHE is not None:
+        return _MAGNET_CACHE
+
+    base = pygame.Surface((16, 16), pygame.SRCALPHA)
+    red = (206, 72, 72)
+    dark = (24, 18, 22)
+    steel = (198, 202, 214)
+
+    # 描边（先画大一号的深色，再盖红色）
+    pygame.draw.rect(base, dark, (2, 2, 4, 12))
+    pygame.draw.rect(base, dark, (10, 2, 4, 12))
+    pygame.draw.rect(base, dark, (2, 2, 12, 2))
+
+    pygame.draw.rect(base, red, (3, 3, 2, 10))
+    pygame.draw.rect(base, red, (11, 3, 2, 10))
+    pygame.draw.rect(base, red, (3, 3, 10, 2))
+    pygame.draw.rect(base, (236, 110, 110), (3, 3, 10, 1))   # 高光
+
+    pygame.draw.rect(base, steel, (3, 11, 2, 3))
+    pygame.draw.rect(base, steel, (11, 11, 2, 3))
+    pygame.draw.rect(base, dark, (3, 13, 2, 1))
+    pygame.draw.rect(base, dark, (11, 13, 2, 1))
+
+    big = pygame.transform.scale(base, (40, 40))
+    # 两帧做一点脉动
+    frames = [big, pygame.transform.scale(base, (44, 44))]
+    _MAGNET_CACHE = (frames, 0.35)
+    return _MAGNET_CACHE
+
+
 class Item(pygame.sprite.Sprite):
     def __init__(self, x, y, item_type, value=None):
         super().__init__()
@@ -85,6 +121,10 @@ class Item(pygame.sprite.Sprite):
             self.value = value or 20
             self.frames, self.frame_dur = _frames("Fruits/Kiwi.png", 0.6)
             self.draw_size = self.frames[0].get_size()
+        elif item_type == "magnet":
+            self.value = 0
+            self.frames, self.frame_dur = _magnet_frames()
+            self.draw_size = self.frames[0].get_size()
         elif item_type == "chest":
             self.value = 0
             img = resource_manager.load_image(f"{PA_ITEMS}/Boxes/Box1/Idle.png")
@@ -115,16 +155,11 @@ class Item(pygame.sprite.Sprite):
         dy = player.world_y - self.world_y
         dist = math.hypot(dx, dy)
 
-        # 躺了 4 秒还没人捡，就开始慢慢飘向玩家
-        drifting = self.timer > 4.0 and dist < 420
-        pull = vacuum or dist < player.pickup_range or drifting
+        # 只有「在拾取范围内」或「磁铁生效中」才会被吸走。
+        # 掉落物本身不会自己飘过去——那是磁铁道具的专属能力。
+        pull = vacuum or dist < player.pickup_range
         if pull and dist > 0:
-            if vacuum:
-                speed = self.attract_speed * 2.4
-            elif drifting and dist >= player.pickup_range:
-                speed = 55
-            else:
-                speed = self.attract_speed
+            speed = self.attract_speed * (2.2 if vacuum else 1.0)
             self.world_x += dx / dist * speed * dt
             self.world_y += dy / dist * speed * dt
 
@@ -159,6 +194,8 @@ class Item(pygame.sprite.Sprite):
         elif self.item_type == "health":
             player.heal(self.value)
             resource_manager.play_sound("heal")
+        elif self.item_type == "magnet":
+            resource_manager.play_sound("upgrade")
         elif self.item_type == "chest":
             pass  # TODO: 宝箱抽奖
 

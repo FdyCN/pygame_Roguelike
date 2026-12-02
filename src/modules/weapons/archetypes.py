@@ -73,6 +73,14 @@ class ProjectileArchetype:
             p.render(screen, camera_x, camera_y)
 
 
+AURA_COLORS = {
+    "fire": (232, 122, 58),
+    "ice": (150, 212, 244),
+    "poison": (140, 200, 90),
+    "thunder": (196, 158, 246),
+}
+
+
 class AuraArchetype:
     """以玩家为圆心的持续伤害区域。"""
     name = "aura"
@@ -102,7 +110,9 @@ class AuraArchetype:
                     hit_any = True
             if hit_any:
                 from ..effects import fx
-                fx.spawn_particles(px, py, self.cfg.get("color", (140, 200, 90)), 4, 70, (1, 2), (0.2, 0.4))
+                color = self.cfg.get("color") or AURA_COLORS.get(
+                    getattr(weapon, "element", None), (140, 200, 90))
+                fx.spawn_particles(px, py, color, 4, 70, (1, 2), (0.2, 0.4))
 
     def render(self, weapon, screen, camera_x, camera_y):
         from .weapon_stats import WeaponStatType
@@ -110,11 +120,12 @@ class AuraArchetype:
         radius = int(weapon.current_stats.get(WeaponStatType.RADIUS, 48))
         cx = int(weapon.player.world_x - camera_x + screen.get_width() // 2)
         cy = int(weapon.player.world_y - camera_y + screen.get_height() // 2)
-        color = self.cfg.get("color", (140, 200, 90))
+        color = self.cfg.get("color") or AURA_COLORS.get(
+            getattr(weapon, "element", None), (140, 200, 90))
         surf = pygame.Surface((radius * 2 + 4, radius * 2 + 4), pygame.SRCALPHA)
         wobble = int(2 * math.sin(self.pulse * 6))
-        pygame.draw.circle(surf, color + (26,), (radius + 2, radius + 2), radius + wobble)
-        pygame.draw.circle(surf, color + (70,), (radius + 2, radius + 2), radius + wobble, 1)
+        pygame.draw.circle(surf, color + (22,), (radius + 2, radius + 2), radius + wobble)
+        pygame.draw.circle(surf, color + (90,), (radius + 2, radius + 2), radius + wobble, 2)
         screen.blit(surf, (cx - radius - 2, cy - radius - 2))
 
 
@@ -197,7 +208,8 @@ class BeamArchetype:
         weapon.attack_timer = 0
 
         px, py = weapon.player.world_x, weapon.player.world_y
-        reach = float(self.cfg.get("range", 320))
+        reach = float(weapon.current_stats.get(WeaponStatType.RANGE,
+                                       self.cfg.get("range", 320)))
         x2, y2 = px + direction[0] * reach, py + direction[1] * reach
         width = float(self.cfg.get("width", 10))
         self.beams.append((px, py, x2, y2, 0.12, self.cfg.get("color", (190, 150, 240))))

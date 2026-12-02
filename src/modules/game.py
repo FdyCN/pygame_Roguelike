@@ -423,8 +423,6 @@ class Game:
                 self.player.level_up()
                 self.pending_levelups += 1
                 fx.level_up(self.player)
-                if self.item_manager:
-                    self.item_manager.vacuum(self.player)
             if self.pending_levelups > 0 and not self.upgrade_menu.is_active:
                 self.upgrade_menu.show(self.player, self)
 

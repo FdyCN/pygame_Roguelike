@@ -15,6 +15,7 @@ class WeaponStatType(Enum):
     PROJECTILES_PER_CAST = 'projectiles_per_cast'  # 每次施放的投射物数量
     SPREAD_ANGLE = 'spread_angle'              # 多个投射物之间的散射角度(度)
     RADIUS = 'radius'                          # 效果范围半径
+    RANGE = 'range'                            # 直线武器（雷光）的射程
     
     # 穿透属性 Penetration Stats
     CAN_PENETRATE = 'can_penetrate'             # 是否可以穿透敌人
@@ -49,6 +50,7 @@ DEFAULT_WEAPON_STATS: Dict[WeaponStatType, Any] = {
     WeaponStatType.SLOW_DURATION: 0,
     WeaponStatType.FREEZE_DURATION: 0,
     WeaponStatType.SLOW_PERCENT: 0,
+    WeaponStatType.RANGE: 320,
 }
 
 WeaponStatsDict = Dict[WeaponStatType, Union[int, float, bool]] 
