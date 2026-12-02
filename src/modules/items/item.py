@@ -147,7 +147,8 @@ class Item(pygame.sprite.Sprite):
 
         self.timer += dt
         self.anim_timer += dt
-        if self.anim_timer >= self.frame_dur and len(self.frames) > 1:
+        # 经验球固定在第一帧：地上一堆果子还在播动画纯属浪费
+        if self.item_type != "exp" and self.anim_timer >= self.frame_dur and len(self.frames) > 1:
             self.anim_timer -= self.frame_dur
             self.anim_index = (self.anim_index + 1) % len(self.frames)
 
@@ -205,7 +206,6 @@ class Item(pygame.sprite.Sprite):
         self.image = self.frames[self.anim_index]
         self.rect = self.image.get_rect()
         sx = int(screen_center_x + (self.world_x - camera_x))
-        sy = int(screen_center_y + (self.world_y - camera_y)
-                 + math.sin(self.timer * 4.0 + self.world_x * 0.1) * 2)
+        sy = int(screen_center_y + (self.world_y - camera_y))
         self.rect.center = (sx, sy)
         screen.blit(self.image, self.rect)

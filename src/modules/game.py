@@ -32,6 +32,7 @@ class Game:
         self.game_over = False
         self.victory = False
         self.pending_chests = 0
+        self._pause_snapshot = None
         self.in_main_menu = True
         self.in_map_hero_select = False
 
@@ -283,7 +284,8 @@ class Game:
             action = self.save_menu.handle_event(event)
             if isinstance(action, str) and action.startswith("slot_"):
                 slot_id = int(action.split("_")[1])
-                self.save_system.save_game(slot_id, self, self.screen)
+                self.save_system.save_game(
+                    slot_id, self, getattr(self, "_pause_snapshot", None) or self.screen)
                 self.save_menu.hide()
                 self.pause_menu.hide()
                 self.paused = False
@@ -397,6 +399,12 @@ class Game:
     def toggle_pause(self):
         self.paused = not self.paused
         if self.paused:
+            # 暂停前存一张「干净的」画面，存档缩略图用它，
+            # 这样缩略图里不会拍到暂停面板本身
+            try:
+                self._pause_snapshot = self.screen.copy()
+            except Exception:
+                self._pause_snapshot = None
             self.pause_menu.show(self.player, self)
             resource_manager.pause_music()
         else:
@@ -546,8 +554,9 @@ class Game:
             self.ui.render(self.player, self.game_time, self.kill_num)
 
         if self.save_menu.is_active:
+            # 存档界面是暂停时打开的，暂停面板不能再画一遍盖在上面
             self.save_menu.render()
-        if self.paused:
+        elif self.paused:
             self.pause_menu.render()
         if self.upgrade_menu.is_active:
             self.upgrade_menu.render()

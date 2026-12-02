@@ -16,7 +16,8 @@ from .weapon_stats import WeaponStatType as S
 # 投射物外观配置（给 archetype 用）
 PROJ_KNIFE = {"sprite": "images/projectiles/knife.png", "spin": True}
 PROJ_FIRE = {"sprite": "images/projectiles/fireball.png", "homing": True, "explode": True}
-PROJ_ICE = {"sprite": "images/projectiles/nova.png", "homing": True, "explode": True}
+# 冰锥是"丢出去就直飞"，只有火球和雷球会追踪
+PROJ_ICE = {"sprite": "images/projectiles/nova.png", "homing": False, "explode": True}
 PROJ_AXE = {"sprite": "images/projectiles/axe.png", "spin": True}
 PROJ_THUNDER = {"sprite": "images/projectiles/orb.png", "homing": True, "explode": True}
 

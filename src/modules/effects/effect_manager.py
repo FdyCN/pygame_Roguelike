@@ -59,7 +59,9 @@ class EffectManager:
         self.particles = []
         self.explosions = []       # 一次性爆炸动画，元素武器往这里塞
         self.trauma = 0.0          # 0..1，屏震强度
-        self.hitstop = 0.0         # 剩余冻结时间（秒）
+        self.hitstop = 0.0
+        self.hitstop_cooldown = 0.0         # 剩余冻结时间（秒）
+        self.hitstop_cooldown = 0.0  # 冷却：两次顿帧至少隔这么久
         self.flash = 0.0
         self.banner = None           # 全屏闪光强度 0..1
         self.flash_color = (220, 60, 60)
@@ -75,6 +77,7 @@ class EffectManager:
         self.explosions.clear()
         self.trauma = 0.0
         self.hitstop = 0.0
+        self.hitstop_cooldown = 0.0
         self.flash = 0.0
         self.banner = None
 
@@ -101,8 +104,14 @@ class EffectManager:
     def add_trauma(self, amount):
         self.trauma = min(1.0, self.trauma + amount)
 
+    HITSTOP_COOLDOWN = 0.22
+
     def add_hitstop(self, seconds):
+        """顿帧。带冷却——不然一秒十几杀会把游戏冻住 13% 的帧，看起来就是卡顿。"""
+        if self.hitstop_cooldown > 0:
+            return
         self.hitstop = max(self.hitstop, seconds)
+        self.hitstop_cooldown = self.HITSTOP_COOLDOWN
 
     def add_banner(self, text, color=(230, 200, 120), duration=1.8):
         """屏幕中央的播报（阶段名 / 精英来袭 / BOSS 出现）。"""
@@ -145,7 +154,8 @@ class EffectManager:
 
     def enemy_killed(self, enemy):
         self.add_trauma(0.10)
-        self.add_hitstop(0.035)
+        if getattr(enemy, "elite", False) or getattr(enemy, "scale", 1.0) > 1.2:
+            self.add_hitstop(0.05)
         color = PALETTE["gold"] if getattr(enemy, "elite", False) else (180, 196, 220)
         self.spawn_particles(enemy.rect.centerx, enemy.rect.centery, color,
                              14 if getattr(enemy, "elite", False) else 8)
