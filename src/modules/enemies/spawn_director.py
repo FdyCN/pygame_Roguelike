@@ -101,6 +101,13 @@ BOSS_INTERVAL = 270.0
 
 RUN_DURATION = 900.0
 
+# 合围：一圈又厚又慢的「墙」，要靠火力凿出缺口才能脱身
+ENCIRCLE_TIMES = [150.0, 330.0, 510.0, 690.0, 870.0]
+ENCIRCLE_COUNT = 14
+# 用椭圆而不是正圆：屏幕是 640x360，正圆的上半圈会跑到屏幕外
+ENCIRCLE_RX = 250.0
+ENCIRCLE_RY = 150.0
+
 ELITE_KINDS = ["bat", "angrypig", "skull"]
 BOSS_KINDS = ["skull"]
 
@@ -187,6 +194,7 @@ class SpawnDirector:
         self.last_phase = -1
         self.next_elite = ELITE_FIRST
         self.next_boss = BOSS_FIRST
+        self.next_encircle = 0
         self.enabled = True
 
     def reset(self):
@@ -195,6 +203,7 @@ class SpawnDirector:
         self.last_phase = -1
         self.next_elite = ELITE_FIRST
         self.next_boss = BOSS_FIRST
+        self.next_encircle = 0
 
     # ---------------- 主循环 ----------------
 
@@ -233,7 +242,7 @@ class SpawnDirector:
             self._spawn_one(manager, player)
             interval = current_interval(t) / max(1.0, pressure(manager, player, t))
 
-        # 精英 / BOSS
+        # 精英 / BOSS / 合围
         self._check_events(manager, player, t)
 
     # ---------------- 具体刷怪 ----------------
@@ -253,6 +262,11 @@ class SpawnDirector:
             manager._spawn_at_angle(player, angle, manager.spawn_radius * 0.92)
 
     def _check_events(self, manager, player, t):
+        while (self.next_encircle < len(ENCIRCLE_TIMES)
+               and t >= ENCIRCLE_TIMES[self.next_encircle]):
+            self._encircle(manager, player)
+            self.next_encircle += 1
+
         while t >= self.next_elite:
             self._spawn_special(manager, player, "elite")
             self.next_elite += ELITE_INTERVAL
@@ -260,6 +274,21 @@ class SpawnDirector:
         while t >= self.next_boss:
             self._spawn_special(manager, player, "boss")
             self.next_boss += BOSS_INTERVAL
+
+    def _encircle(self, manager, player):
+        """在玩家周围摆一圈铁壁，缓慢收拢。要凿开一个缺口才能出去。"""
+        count = ENCIRCLE_COUNT
+        for i in range(count):
+            angle = math.tau * i / count
+            x = player.world_x + ENCIRCLE_RX * math.cos(angle)
+            y = player.world_y + ENCIRCLE_RY * math.sin(angle)
+            min_x, min_y, max_x, max_y = manager.map_boundaries or (-10 ** 9, -10 ** 9, 10 ** 9, 10 ** 9)
+            x = max(min_x + 40, min(x, max_x - 40))
+            y = max(min_y + 40, min(y, max_y - 40))
+            manager.spawn_enemy("wall_guard", x, y)
+        fx.add_banner("合 围 ！", (255, 150, 90), 2.2)
+        fx.add_trauma(0.55)
+        fx.add_flash(0.3, (255, 140, 80))
 
     def _spawn_special(self, manager, player, kind):
         if kind == "boss":

@@ -85,6 +85,19 @@ ENEMY_CONFIGS = {
         },
         "spawn_from": 60, "spawn_weight": 2.0,
     },
+    # 合围事件专用：慢、厚、会把人顶开，逼玩家打出一个缺口
+    "wall_guard": {
+        "health": 320, "damage": 22, "speed": 26, "score_value": 60,
+        "scale": 1.5, "frame": (36, 30),
+        "animations": {
+            "idle": _a("AngryPig", "Idle (36x30).png", (36, 30)),
+            "walk": _a("AngryPig", "Run (36x30).png", (36, 30)),
+            "hurt": _a("AngryPig", "Hit 1 (36x30).png", (36, 30)),
+        },
+        "blocking": True,
+        "damage_taken_mult": 0.55,   # 防御力很高：要高 DPS 才能凿开
+        "spawn_from": 9999, "spawn_weight": 0,   # 不进常规刷怪池
+    },
     "chicken": {
         "health": 40, "damage": 6, "speed": 175, "score_value": 25,
         "scale": 1.0, "frame": (32, 34),

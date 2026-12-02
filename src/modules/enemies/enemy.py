@@ -110,6 +110,9 @@ class Enemy(pygame.sprite.Sprite):
         self.rect.center = (int(x), int(y))
 
         self._alive = True
+        self.anchor = None            # 设了就往固定点走（合围圈收缩用）
+        self.blocking = self.config.get("blocking", False)
+        self.damage_taken_mult = self.config.get("damage_taken_mult", 1.0)
         self.spawn_anim_left = 0.0
         if self.current_animation == "appear":
             anim = self.animations["appear"]
@@ -268,10 +271,17 @@ class Enemy(pygame.sprite.Sprite):
             if self.hurt_timer <= 0:
                 self.set_animation("walk")
 
-        # 追击
+        # 追击（合围时改成向锚点收拢）
         if self.spawn_anim_left <= 0:
-            dx = player.world_x - self.rect.centerx
-            dy = player.world_y - self.rect.centery
+            if self.anchor is not None:
+                tx, ty = self.anchor
+                if math.hypot(tx - self.rect.centerx, ty - self.rect.centery) < 70:
+                    self.anchor = None    # 圈收拢到位，转为正常追击
+                    tx, ty = player.world_x, player.world_y
+            else:
+                tx, ty = player.world_x, player.world_y
+            dx = tx - self.rect.centerx
+            dy = ty - self.rect.centery
             dist = math.hypot(dx, dy)
             if dist > 1:
                 self.facing_right = dx > 0
@@ -317,6 +327,7 @@ class Enemy(pygame.sprite.Sprite):
         """返回实际造成的伤害（0 表示没打中/无敌）。"""
         if self.invincible:
             return 0
+        amount *= self.damage_taken_mult
         self.health -= amount
         self.invincible = True
         self.invincible_timer = self.invincible_duration
@@ -335,11 +346,25 @@ class Enemy(pygame.sprite.Sprite):
         return self.melee_attack(player)
 
     def melee_attack(self, player):
-        dist = math.hypot(self.rect.centerx - player.world_x,
-                          self.rect.centery - player.world_y)
-        if dist < self.rect.width / 2 + player.rect.width / 2:
-            return player.take_damage(self.damage)
-        return False
+        dx = player.world_x - self.rect.centerx
+        dy = player.world_y - self.rect.centery
+        dist = math.hypot(dx, dy)
+        reach = self.rect.width / 2 + player.rect.width / 2
+        if dist >= reach:
+            return False
+
+        # 铁壁：把玩家顶回去，形成真正的「墙」——不打出缺口就出不去
+        if self.blocking and dist > 0.01:
+            push = reach - dist + 1
+            player.world_x += dx / dist * push
+            player.world_y += dy / dist * push
+            bounds = getattr(player.movement, "boundaries", None)
+            if bounds:
+                player.world_x = max(bounds[0], min(player.world_x, bounds[2]))
+                player.world_y = max(bounds[1], min(player.world_y, bounds[3]))
+            player.rect.center = (int(player.world_x), int(player.world_y))
+
+        return player.take_damage(self.damage)
 
     # ---------------- 渲染 ----------------
 

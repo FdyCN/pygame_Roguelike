@@ -82,3 +82,65 @@ def test_director_respects_spawn_toggle(game):
     m.game_time = 200.0
     m.director.tick(1.0, m, game.player)
     assert len(m.enemies) == before
+
+
+def test_encircle_spawns_a_ring(game):
+    """合围：一圈铁壁围住玩家，而且不进出怪池。"""
+    m = game.enemy_manager
+    m.spawning_enabled = True
+    m.enemies.clear()
+    m.director._encircle(m, game.player)
+
+    guards = [e for e in m.enemies if e.type == "wall_guard"]
+    assert len(guards) == sd_encircle_count()
+    assert all(g.blocking for g in guards)
+    assert all(g.damage_taken_mult < 1.0 for g in guards)
+
+
+def sd_encircle_count():
+    return sd.ENCIRCLE_COUNT
+
+
+def test_wall_guard_is_not_in_normal_pool():
+    from modules.enemies.enemy_config import get_spawn_pool
+
+    for t in (0, 300, 900):
+        assert "wall_guard" not in get_spawn_pool(t)
+
+
+def test_wall_guard_blocks_the_player(game):
+    """铁壁要把玩家顶开，不打出缺口就出不去。"""
+    from modules.enemies.spawn_director import ENCIRCLE_COUNT, ENCIRCLE_RX, ENCIRCLE_RY
+
+    m = game.enemy_manager
+    m.spawning_enabled = False
+    m.enemies.clear()
+    player = game.player
+    player.weapons.clear()
+    player.health_component.max_health = 99999
+    player.health_component.health = 99999
+    game.enemy_manager.director._encircle(m, player)
+    m.enemies = [e for e in m.enemies if e.type == "wall_guard"][:0]  # 清掉，手动摆
+    import math
+
+    for i in range(ENCIRCLE_COUNT):
+        a = math.tau * i / ENCIRCLE_COUNT
+        m.spawn_enemy("wall_guard", player.world_x + ENCIRCLE_RX * math.cos(a),
+                      player.world_y + ENCIRCLE_RY * math.sin(a))
+
+    start = player.world_x
+    player.movement.moving["right"] = True
+    for _ in range(180):
+        game.update(1 / 60)
+    moved_free = player.world_x - start
+
+    # 3 秒全速是 600 像素，被墙挡住不可能走这么远
+    assert moved_free < 400, f"玩家应该被铁壁挡住，实际走了 {moved_free:.0f}"
+
+
+def test_wall_guard_takes_reduced_damage(game):
+    m = game.enemy_manager
+    guard = m.spawn_enemy("wall_guard", 1600, 1600)
+    before = guard.health
+    guard.take_damage(100)
+    assert before - guard.health < 100

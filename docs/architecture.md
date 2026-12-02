@@ -61,6 +61,7 @@ UI 单独用原分辨率，保证字体清晰。
 |---|---|---|
 | **一把武器** | `weapons_data.py` 加一段配置（5 级）+ `tools/build_icons.py` 加一个图标函数 | 2 |
 | **一种敌人** | `enemy_config.py` 加一段 + 一张精灵图（`tools/fetch_assets.py` 里登记） | 1~2 |
+| **一个事件** | `spawn_director.py` 加一个时间点 + 一个 `_xxx()` 方法 | 1 |
 | **一种元素 / 反应** | `elements.py` 的 `ELEMENTS` / `REACTIONS` 加条目 | 1 |
 | **一个英雄** | `hero_config.py` 加一条 | 1 |
 | **一张地图** | `tools/build_world.py` 加一套色板，或在 Tiled 里画完放进 `assets/maps/`，再在 `maps_config.py` 登记 | 1~2 |
