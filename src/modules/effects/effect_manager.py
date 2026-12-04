@@ -25,6 +25,24 @@ NUMBER_RISE = 24
 NUMBER_LIFE = 0.55
 
 
+def _draw_zone(view, zone, camera_x, camera_y, cx, cy):
+    """画地面预警：外圈不动，内圈按进度收满。"""
+    t = min(1.0, zone["age"] / max(0.01, zone["life"]))
+    sx = int(cx + (zone["x"] - camera_x))
+    sy = int(cy + (zone["y"] - camera_y))
+    r = int(zone["radius"])
+    if r <= 1:
+        return
+    color = zone["color"]
+    alpha = int(70 + 150 * t)
+    surf = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
+    pygame.draw.circle(surf, color + (alpha // 3,), (r + 2, r + 2), r)
+    pygame.draw.circle(surf, color + (alpha,), (r + 2, r + 2), r, 2)
+    inner = max(0, int(r * (0.15 + 0.85 * t)))
+    pygame.draw.circle(surf, color + (alpha,), (r + 2, r + 2), inner, 2)
+    view.blit(surf, (sx - r - 2, sy - r - 2))
+
+
 class DamageNumber:
     __slots__ = ("x", "y", "vx", "text", "color", "size", "life", "age", "crit", "pop")
 
@@ -74,6 +92,7 @@ class EffectManager:
         self._max_offset = 7.0     # view 像素
         self._labels_this_frame = 0
         self._pop_cooldown = {}   # 文字 -> 剩余冷却，避免同一句话刷屏
+        self.zones = []           # 地面预警圈：{x, y, radius, life, age, color}
         self.banner = None        # (text, color, life, max_life)
 
     def reset(self):
@@ -140,6 +159,11 @@ class EffectManager:
     def add_banner(self, text, color=(230, 200, 120), duration=1.8):
         """屏幕中央的播报（阶段名 / 精英来袭 / BOSS 出现）。"""
         self.banner = [text, color, 0.0, max(0.4, duration)]
+
+    def add_zone(self, x, y, radius, color=(255, 120, 60), duration=1.0):
+        """地面预警圈：圈慢慢缩到实心，缩满就是伤害砸下来的时刻。"""
+        self.zones.append({"x": x, "y": y, "radius": radius,
+                           "life": duration, "age": 0.0, "color": color})
 
     def add_flash(self, strength, color=(220, 60, 60)):
         # 取较强的那次，不要叠加成一片白
@@ -213,12 +237,18 @@ class EffectManager:
     def update(self, dt):
         self._labels_this_frame = 0
         self._pop_cooldown = {}   # 文字 -> 剩余冷却，避免同一句话刷屏
+        self.zones = []           # 地面预警圈：{x, y, radius, life, age, color}
         self.hitstop_cooldown = max(0.0, self.hitstop_cooldown - dt)
 
         # 数字
         for n in self.numbers:
             n.age += dt
         self.numbers = [n for n in self.numbers if n.age < n.life]
+
+        # 地面预警圈
+        for z in self.zones:
+            z["age"] += dt
+        self.zones = [z for z in self.zones if z["age"] < z["life"]]
 
         # 粒子
         for p in self.particles:
@@ -285,6 +315,9 @@ class EffectManager:
         if not view:
             return
         cx, cy = view.get_width() // 2, view.get_height() // 2
+
+        for z in self.zones:
+            _draw_zone(view, z, camera_x, camera_y, cx, cy)
 
         for e in self.explosions:
             e.render(view, camera_x, camera_y)

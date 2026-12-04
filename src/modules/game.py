@@ -594,6 +594,10 @@ class Game:
             enemy_type, x, y, elite, boss = event
             self.kill_num += 1
             fx.killed_at(x, y, elite)
+            if boss:
+                fx.add_banner("BOSS 倒下", (255, 200, 120), 2.2)
+                fx.add_flash(0.35, (255, 210, 140))
+                self.player.add_coins(15)
             if self.item_manager:
                 self.item_manager.spawn_item(x, y, enemy_type, self.player,
                                              elite=elite, boss=boss)

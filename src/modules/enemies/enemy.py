@@ -289,27 +289,30 @@ class Enemy(pygame.sprite.Sprite):
             if self.hurt_timer <= 0:
                 self.set_animation("walk")
 
-        # 追击（合围时改成向锚点收拢）
         if self.spawn_anim_left <= 0:
-            if self.anchor is not None:
-                tx, ty = self.anchor
-                if math.hypot(tx - self.rect.centerx, ty - self.rect.centery) < 70:
-                    self.anchor = None    # 圈收拢到位，转为正常追击
-                    tx, ty = player.world_x, player.world_y
-            else:
-                tx, ty = player.world_x, player.world_y
-            dx = tx - self.rect.centerx
-            dy = ty - self.rect.centery
-            dist = math.hypot(dx, dy)
-            if dist > 1:
-                self.facing_right = dx > 0
-                self.rect.x += int(dx / dist * self.speed * dt)
-                self.rect.y += int(dy / dist * self.speed * dt)
-                if self.hurt_timer <= 0:
-                    self.set_animation("walk")
+            self._move(dt, player)
 
         self.update_animation(dt)
         self.update_image()
+
+    def _move(self, dt, player):
+        """追击（合围时改成向锚点收拢）。BOSS 会覆写这个方法来加冲锋。"""
+        if self.anchor is not None:
+            tx, ty = self.anchor
+            if math.hypot(tx - self.rect.centerx, ty - self.rect.centery) < 70:
+                self.anchor = None    # 圈收拢到位，转为正常追击
+                tx, ty = player.world_x, player.world_y
+        else:
+            tx, ty = player.world_x, player.world_y
+        dx = tx - self.rect.centerx
+        dy = ty - self.rect.centery
+        dist = math.hypot(dx, dy)
+        if dist > 1:
+            self.facing_right = dx > 0
+            self.rect.x += int(dx / dist * self.speed * dt)
+            self.rect.y += int(dy / dist * self.speed * dt)
+            if self.hurt_timer <= 0:
+                self.set_animation("walk")
 
     def set_animation(self, name):
         if name not in self.frames or name == self.current_animation:

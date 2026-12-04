@@ -60,11 +60,16 @@ class EnemyManager:
         if enemy_type not in ENEMY_CONFIGS:
             raise ValueError(f"未知的敌人类型: {enemy_type}")
         cls = _ENEMY_CLASSES.get(enemy_type)
-        if cls is None:
+        is_boss = (scale or 1.0) >= 1.8
+        if is_boss:
+            from .types.boss import BossEnemy
+            cls = BossEnemy
+        elif cls is None:
             cls = _make_class(enemy_type)
             _ENEMY_CLASSES[enemy_type] = cls
         enemy = cls(x, y, enemy_type, self.difficulty, self.difficulty_level,
                     scale=scale, element=element)
+        enemy.manager = self
         if hp_mult != 1.0:
             enemy.max_health = int(enemy.max_health * hp_mult)
             enemy.health = enemy.max_health
