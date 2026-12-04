@@ -28,5 +28,7 @@ def game():
 
     screen = pygame.display.set_mode((1280, 720))
     g = Game(screen)
+    # 测试里不要弹新手引导（它会冻结世界，导致一堆用例超时）
+    g.profile.data["tutorial_seen"] = True
     g._start_game_with_selection("arena_moss", "ninja_frog")
     return g

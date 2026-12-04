@@ -21,6 +21,8 @@ def _default():
         "unlocked_weapons": [],
         "unlocked_maps": list(DEFAULT_MAPS),
         "permanent": {},          # {"max_health": 3, ...}
+        "settings": {},           # {"music": 0.5, "sfx": 0.7, "fullscreen": False}
+        "tutorial_seen": False,
         "achievements": {},       # {"first_blood": "2026-12-04 ..."}
         "stats": {
             "runs": 0,

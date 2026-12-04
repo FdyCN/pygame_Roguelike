@@ -53,8 +53,8 @@ class MainMenu:
     def __init__(self, screen):
         self.screen = screen
         self.is_active = True
-        self.options = ["开始新游戏", "读取存档", "档案", "退出游戏"]
-        self.actions = ["start", "load", "profile", "quit"]
+        self.options = ["开始新游戏", "读取存档", "档案", "设置", "退出游戏"]
+        self.actions = ["start", "load", "profile", "settings", "quit"]
 
         w, h = screen.get_size()
         self.list = OptionList(self.options, w // 2 - 160, h // 2 - 30, 320, 56, 14, font_size=24)

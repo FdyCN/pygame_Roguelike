@@ -214,6 +214,15 @@ class ResourceManager:
         if self.audio_enabled:
             pygame.mixer.music.set_volume(volume)
 
+    def set_all_sound_volume(self, volume):
+        """统一设置所有音效音量（设置菜单用）。"""
+        self.sfx_volume = volume
+        for snd in self.sounds.values():
+            try:
+                snd.set_volume(volume)
+            except Exception:
+                pass
+
     def set_sound_volume(self, name, volume):
         snd = self.sounds.get(name)
         if snd:

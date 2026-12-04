@@ -8,6 +8,8 @@ from .map_manager import MapManager
 from .menu import GameOverMenu, PauseMenu, UpgradeMenu
 from .menus.main_menu import MainMenu
 from .menus.profile_menu import ProfileMenu
+from .menus.tutorial_menu import TutorialMenu
+from .menus.settings_menu import SettingsMenu
 from .menus.map_hero_select_menu import MapHeroSelectMenu
 from .menus.save_menu import SaveMenu
 from .player import Player
@@ -47,6 +49,9 @@ class Game:
 
         self.profile = Profile()
         self.profile_menu = ProfileMenu(screen, self.profile)
+        self.tutorial_menu = TutorialMenu(screen, self.profile)
+        self.settings_menu = SettingsMenu(screen, self.profile)
+        self.settings_menu.apply()
         self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0,
                           "reaction_damage": 0}
         self._run_settled = False
@@ -160,6 +165,8 @@ class Game:
         self.paused = False
         self._reset_world(map_id, hero_id)
         resource_manager.play_music("background", loops=-1)
+        if not self.profile.data.get("tutorial_seen"):
+            self.tutorial_menu.show()
 
     def _back_to_main_menu(self):
         self.in_map_hero_select = False
@@ -275,6 +282,9 @@ class Game:
             return
 
         if self.in_main_menu:
+            if self.settings_menu.is_active:
+                self.settings_menu.handle_event(event)
+                return
             if self.profile_menu.is_active:
                 if self.profile_menu.handle_event(event) == "back":
                     pass
@@ -295,6 +305,8 @@ class Game:
                 self.load_menu.show()
             elif action == "profile":
                 self.profile_menu.show()
+            elif action == "settings":
+                self.settings_menu.show()
             elif action == "quit":
                 self.running = False
             return
@@ -349,6 +361,10 @@ class Game:
                 resource_manager.stop_music()
             elif action == "exit":
                 self.running = False
+            return
+
+        if self.tutorial_menu.is_active:
+            self.tutorial_menu.handle_event(event)
             return
 
         if self.upgrade_menu.is_active:
@@ -529,6 +545,8 @@ class Game:
 
         if self.paused or self.upgrade_menu.is_active or self.save_menu.is_active:
             return
+        if self.tutorial_menu.is_active:
+            return
 
         # 命中停顿：世界逻辑冻结，特效照常衰减，所以"打中瞬间"有顿挫感
         if fx.consume_hitstop(dt):
@@ -607,7 +625,10 @@ class Game:
     def render(self):
         if self.in_main_menu:
             self.screen.fill(PALETTE["ink"])
-            if self.profile_menu.is_active:
+            if self.settings_menu.is_active:
+                self.main_menu.render()
+                self.settings_menu.render()
+            elif self.profile_menu.is_active:
                 self.main_menu.render()
                 self.profile_menu.render()
             elif self.load_menu.is_active:
@@ -663,6 +684,8 @@ class Game:
             self.upgrade_menu.render()
         if self.game_over:
             self.game_over_menu.render()
+        if self.tutorial_menu.is_active:
+            self.tutorial_menu.render()
 
     def _draw_grid(self, surface):
         w, h = surface.get_size()
