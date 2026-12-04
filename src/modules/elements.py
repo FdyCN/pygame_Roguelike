@@ -109,11 +109,19 @@ def apply_element(enemy, element, player=None, source_damage=0):
     return reaction["name"]
 
 
+REACTION_HOOK = None   # Game 会挂上去，用来统计「本局触发了多少次反应」
+
+
 def _trigger(enemy, reaction, base_damage):
     name = reaction["name"]
     color = reaction["color"]
     radius = reaction["radius"]
     damage = max(4, int(base_damage * reaction["damage"]))
+    if REACTION_HOOK is not None:
+        try:
+            REACTION_HOOK(reaction)
+        except Exception:
+            pass
     cx, cy = enemy.rect.centerx, enemy.rect.centery
 
     # 反应本体打在主目标上

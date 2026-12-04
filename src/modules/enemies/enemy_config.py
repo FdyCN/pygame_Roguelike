@@ -133,8 +133,8 @@ ENEMY_CONFIGS = {
         "attack_range": 430,
         "min_attack_range": 160,
         "attack_cooldown": 1.8,
-        "projectile_speed": 290,
-        "charge_time": 0.3,
+        "projectile_speed": 235,
+        "charge_time": 0.4,
     },
     # ---------------- 精英 / 小 BOSS ----------------
     "bat": {

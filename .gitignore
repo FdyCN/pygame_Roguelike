@@ -34,3 +34,4 @@ assets/_archive/
 # 2) 第三方 Freebie 的原始图集：CraftPix 授权禁止再分发源文件本身。
 #    自己跑 tools/build_world.py 时需要先从 CraftPix 下载放到这个路径。
 assets/maps/FieldsTileset.png
+saves/

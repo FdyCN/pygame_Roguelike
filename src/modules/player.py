@@ -94,6 +94,9 @@ class Player(pygame.sprite.Sprite):
         
     def _on_damaged(self, amount):
         """受伤回调"""
+        game = getattr(self, "game", None)
+        if game is not None and hasattr(game, "run_stats"):
+            game.run_stats["damage_taken"] = game.run_stats.get("damage_taken", 0) + amount
         self.animation.set_animation('hurt')
         resource_manager.play_sound("player_hurt")
         

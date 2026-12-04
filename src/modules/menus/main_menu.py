@@ -53,8 +53,8 @@ class MainMenu:
     def __init__(self, screen):
         self.screen = screen
         self.is_active = True
-        self.options = ["开始新游戏", "读取存档", "退出游戏"]
-        self.actions = ["start", "load", "quit"]
+        self.options = ["开始新游戏", "读取存档", "档案", "退出游戏"]
+        self.actions = ["start", "load", "profile", "quit"]
 
         w, h = screen.get_size()
         self.list = OptionList(self.options, w // 2 - 160, h // 2 - 30, 320, 56, 14, font_size=24)
@@ -84,3 +84,7 @@ class MainMenu:
         hint = render_text("WASD 移动 · ESC 暂停 · F2 显示碰撞框 · F11 全屏", PALETTE["text_dim"], 24)
         self.screen.blit(hint, hint.get_rect(centerx=w // 2,
                                             bottom=self.screen.get_height() - 30))
+
+        from ..version import display
+        ver = render_text(display(), PALETTE["line_bright"], 24, shadow=False)
+        self.screen.blit(ver, (24, self.screen.get_height() - 34))

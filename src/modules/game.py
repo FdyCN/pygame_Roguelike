@@ -7,9 +7,11 @@ from .items.item_manager import ItemManager
 from .map_manager import MapManager
 from .menu import GameOverMenu, PauseMenu, UpgradeMenu
 from .menus.main_menu import MainMenu
+from .menus.profile_menu import ProfileMenu
 from .menus.map_hero_select_menu import MapHeroSelectMenu
 from .menus.save_menu import SaveMenu
 from .player import Player
+from .profile import Profile
 from .resource_manager import resource_manager
 from .save_system import SaveSystem
 from .ui import UI
@@ -41,6 +43,11 @@ class Game:
         self.view_center_y = VIEW_H // 2
         self.screen_center_x = self.screen.get_width() // 2
         self.screen_center_y = self.screen.get_height() // 2
+
+        self.profile = Profile()
+        self.profile_menu = ProfileMenu(screen, self.profile)
+        self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0}
+        self._run_settled = False
 
         self.player = None
         self.camera_x = 0
@@ -110,12 +117,17 @@ class Game:
 
         self.player = Player(map_width // 2, map_height // 2, hero_id)
         self.player.sync_rect()
+        self.player.game = self
+        self._apply_meta_upgrades()
+        self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0}
+        self._run_settled = False
 
         self.enemy_manager = EnemyManager()
         self.enemy_manager.set_difficulty("normal")
         self.item_manager = ItemManager()
         self.item_manager.on_chest = self._on_chest_collected
         elements.bind(self.enemy_manager)
+        elements.REACTION_HOOK = self._on_reaction
 
         self._set_map_boundaries()
 
@@ -251,6 +263,10 @@ class Game:
             return
 
         if self.in_main_menu:
+            if self.profile_menu.is_active:
+                if self.profile_menu.handle_event(event) == "back":
+                    pass
+                return
             if self.load_menu.is_active:
                 action = self.load_menu.handle_event(event)
                 if action == "back":
@@ -265,6 +281,8 @@ class Game:
                 self.start_new_game()
             elif action == "load":
                 self.load_menu.show()
+            elif action == "profile":
+                self.profile_menu.show()
             elif action == "quit":
                 self.running = False
             return
@@ -360,12 +378,53 @@ class Game:
         if self.pending_chests > 0 and not self.upgrade_menu.is_active:
             self.upgrade_menu.show_chest(self.player, self)
 
+    def _apply_meta_upgrades(self):
+        """把档案里的永久强化叠到英雄基础属性上。"""
+        from .meta import apply_to_base_stats
+
+        base = self.player.hero_config["base_stats"]
+        boosted = apply_to_base_stats(self.profile, base)
+        self.player.hero_config = dict(self.player.hero_config)
+        self.player.hero_config["base_stats"] = boosted
+        self.player._update_stats()
+        self.player.health_component.health = self.player.max_health
+
+    def build_run_summary(self):
+        return {
+            "seconds": int(self.game_time),
+            "kills": int(self.kill_num),
+            "victory": bool(self.victory),
+            "level": int(self.player.level) if self.player else 1,
+            "coins": int(self.player.coins) if self.player else 0,
+            "damage_taken": self.run_stats.get("damage_taken", 0.0),
+            "evolutions": self.run_stats.get("evolutions", 0),
+            "reactions": self.run_stats.get("reactions", 0),
+        }
+
+    def _settle_run(self):
+        """一局结束（死亡或通关）：金币入库 + 成就结算。只跑一次。"""
+        if self._run_settled or not self.player:
+            return
+        self._run_settled = True
+        from .achievements import settle
+
+        summary = self.build_run_summary()
+        earned = self.profile.add_coins(summary["coins"])
+        self.profile.record_run(summary["seconds"], summary["kills"], summary["victory"])
+        newly = settle(self.profile, summary)
+        self.profile.save()
+        self.last_run_reward = {"coins": earned, "achievements": newly}
+
+    def _on_reaction(self, reaction):
+        self.run_stats["reactions"] = self.run_stats.get("reactions", 0) + 1
+
     def _on_chest_collected(self):
         self.pending_chests += 1
 
     def _apply_upgrade(self, upgrade_level):
         if isinstance(upgrade_level, EvolutionOption):
             upgrade_level.weapon.evolve(self._evolution_spec(upgrade_level.weapon))
+            self.run_stats["evolutions"] = self.run_stats.get("evolutions", 0) + 1
             fx.add_banner("进 化 ！", (255, 220, 120), 2.2)
             fx.add_flash(0.4, (255, 220, 120))
             return
@@ -419,6 +478,7 @@ class Game:
         if not self.game_over and self.game_time >= RUN_DURATION:
             self.game_over = True
             self.victory = True
+            self._settle_run()
             self.game_over_menu.show(
                 f"存活 15:00   击杀 {self.kill_num}   等级 {self.player.level}",
                 victory=True)
@@ -427,6 +487,7 @@ class Game:
 
         if self.player and self.player.health <= 0 and not self.game_over:
             self.game_over = True
+            self._settle_run()
             self.game_over_menu.show(
                 f"存活 {int(self.game_time // 60):02d}:{int(self.game_time % 60):02d}"
                 f"   击杀 {self.kill_num}   等级 {self.player.level}")
@@ -511,7 +572,10 @@ class Game:
     def render(self):
         if self.in_main_menu:
             self.screen.fill(PALETTE["ink"])
-            if self.load_menu.is_active:
+            if self.profile_menu.is_active:
+                self.main_menu.render()
+                self.profile_menu.render()
+            elif self.load_menu.is_active:
                 self.load_menu.render()
             else:
                 self.main_menu.render()
