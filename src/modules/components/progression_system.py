@@ -22,8 +22,12 @@ class ProgressionSystem(Component):
         # 经验和等级
         self.level = 1
         self.experience = 0
-        self.exp_to_next_level = 60
-        self.exp_growth_rate = 1.16  # 每级经验值增长率
+        # 6 个武器槽 + 6 个被动槽要填，一局得升 30~40 级才够。
+        # 原来 1.16 的增长率到 30 级要 3 万经验，根本升不上去。
+        # 目标：一局 15 分钟大约 35~40 级（6 武器 + 6 被动刚好能点满一套）。
+        # 1.10 的增长率会让玩家升到 60 多级，池子早就抽干了。
+        self.exp_to_next_level = 55
+        self.exp_growth_rate = 1.19  # 每级经验值增长率
         
         # 经验值倍率
         self.base_exp_multiplier = base_exp_multiplier

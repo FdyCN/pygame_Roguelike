@@ -398,6 +398,41 @@ def icon_thunder_orb():
     return img
 
 
+def icon_ice_beam():
+    """冰锥射线：一道横向冰束 + 尖端。"""
+    def bar(d, v):
+        d.rectangle([3, 13, 26, 18], fill=v)
+    def tip(d, v):
+        d.polygon([(26, 10), (31, 15), (26, 21)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(bar, ICE_D))
+    img.alpha_composite(_simple(lambda d, v: d.rectangle([5, 14, 25, 16], fill=v), ICE))
+    img.alpha_composite(_simple(tip, (0xe4, 0xf6, 0xff)))
+    img.alpha_composite(_simple(lambda d, v: (
+        d.polygon([(8, 4), (11, 10), (5, 10)], fill=v),
+        d.polygon([(17, 22), (20, 28), (14, 28)], fill=v),
+    ), (0xcf, 0xea, 0xff)))
+    return img
+
+
+def icon_storm_cloud():
+    """雷暴云：云里劈出一道雷。"""
+    def cloud(d, v):
+        d.ellipse([4, 10, 20, 24], fill=v)
+        d.ellipse([12, 6, 28, 22], fill=v)
+        d.ellipse([8, 14, 24, 27], fill=v)
+    def bolt(d, v):
+        d.polygon([(19, 16), (12, 26), (16, 26), (13, 32), (23, 22), (18, 22)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(cloud, VIOLET_D))
+    img.alpha_composite(_simple(lambda d, v: (
+        d.ellipse([7, 13, 17, 22], fill=v),
+        d.ellipse([15, 10, 25, 20], fill=v),
+    ), VIOLET))
+    img.alpha_composite(outlined(bolt, (0xff, 0xf2, 0xb0)))
+    return img
+
+
 ICONS = {
     "knife": icon_knife,
     "fireball": icon_fireball,
@@ -418,6 +453,8 @@ ICONS = {
     "poison_dart": icon_poison_dart,
     "frost_ring": icon_frost_ring,
     "thunder_orb": icon_thunder_orb,
+    "ice_beam": icon_ice_beam,
+    "storm_cloud": icon_storm_cloud,
     "poison_cloud": icon_poison_cloud,
     "orbit_blade": icon_orbit_blade,
     "thunder_beam": icon_thunder_beam,
@@ -426,7 +463,8 @@ ICONS = {
 
 # 用「图标文件名」，不是武器 type（frost_nova 的图标叫 nova.png）
 EVOLVABLE = ["knife", "fireball", "nova", "poison_cloud", "orbit_blade",
-             "thunder_beam", "axe", "poison_dart", "frost_ring", "thunder_orb"]
+             "thunder_beam", "axe", "poison_dart", "frost_ring", "thunder_orb",
+             "ice_beam", "storm_cloud"]
 
 
 def build_evolutions():

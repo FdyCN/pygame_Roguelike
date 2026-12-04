@@ -31,7 +31,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
         "evolution": {
-            "passive": "attack_power", "passive_level": 5, "name": "千刃",
+            "passive": "attack_power", "passive_level": 1, "name": "千刃",
             "damage_mult": 1.6,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.MAX_PENETRATION: 8,
                       S.PENETRATION_DAMAGE_REDUCTION: 0.0},
@@ -120,7 +120,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "fireball_cast",
         "projectile": PROJ_FIRE,
         "evolution": {
-            "passive": "element_power", "passive_level": 5, "name": "炼狱",
+            "passive": "element_power", "passive_level": 1, "name": "炼狱",
             "damage_mult": 1.5,
             "extra": {S.EXPLOSION_RADIUS: 140, S.BURN_DAMAGE: 40, S.BURN_DURATION: 8},
             "desc": "半径拉满，烧穿整块地面",
@@ -206,7 +206,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "frost_nova_cast",
         "projectile": PROJ_ICE,
         "evolution": {
-            "passive": "element_power", "passive_level": 5, "name": "绝对零度",
+            "passive": "element_power", "passive_level": 1, "name": "绝对零度",
             "damage_mult": 1.5,
             "extra": {S.PROJECTILES_PER_CAST: 3, S.SLOW_PERCENT: 90, S.EXPLOSION_RADIUS: 120},
             "desc": "三发冰爆，命中即冻结",
@@ -291,7 +291,7 @@ WEAPONS_CONFIG = {
         "element": "poison",
         "aura": {"color": (150, 210, 100)},
         "evolution": {
-            "passive": "element_power", "passive_level": 5, "name": "瘟疫",
+            "passive": "element_power", "passive_level": 1, "name": "瘟疫",
             "damage_mult": 1.6,
             "extra": {S.RADIUS: 130},
             "desc": "毒雾覆盖半个屏幕",
@@ -346,7 +346,7 @@ WEAPONS_CONFIG = {
             "orbit_speed": 2.8,
         },
         "evolution": {
-            "passive": "crit_chance", "passive_level": 5, "name": "剑阵",
+            "passive": "crit_chance", "passive_level": 1, "name": "剑阵",
             "damage_mult": 1.6,
             "extra": {S.PROJECTILES_PER_CAST: 7},
             "desc": "七把环刃，绞肉机",
@@ -409,7 +409,7 @@ WEAPONS_CONFIG = {
         "element": "thunder",
         "beam": {"color": (200, 160, 255), "range": 300, "width": 9},
         "evolution": {
-            "passive": "crit_chance", "passive_level": 5, "name": "天罚",
+            "passive": "crit_chance", "passive_level": 1, "name": "天罚",
             "damage_mult": 1.8,
             "extra": {S.RANGE: 420},
             "desc": "贯穿整屏的雷柱",
@@ -461,7 +461,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "knife_throw",
         "projectile": PROJ_AXE,
         "evolution": {
-            "passive": "attack_power", "passive_level": 5, "name": "处刑",
+            "passive": "attack_power", "passive_level": 1, "name": "处刑",
             "damage_mult": 1.7,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 36},
             "desc": "四斧横扫，一击必杀",
@@ -509,7 +509,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
         "evolution": {
-            "passive": "speed", "passive_level": 5, "name": "毒雨",
+            "passive": "speed", "passive_level": 1, "name": "毒雨",
             "damage_mult": 1.5,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 30},
             "desc": "四向泼洒，全场叠毒",
@@ -552,7 +552,7 @@ WEAPONS_CONFIG = {
         "element": "ice",
         "fire_sound": "frost_nova_cast",
         "evolution": {
-            "passive": "health", "passive_level": 5, "name": "永冻",
+            "passive": "health", "passive_level": 1, "name": "永冻",
             "damage_mult": 1.4,
             "extra": {S.RADIUS: 140, S.SLOW_PERCENT: 90},
             "desc": "冰面铺满，敌人寸步难行",
@@ -590,7 +590,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "fireball_cast",
         "projectile": PROJ_THUNDER,
         "evolution": {
-            "passive": "crit_chance", "passive_level": 5, "name": "雷暴",
+            "passive": "crit_chance", "passive_level": 1, "name": "雷暴",
             "damage_mult": 1.6,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 26},
             "desc": "四球齐发，满屏电光",
@@ -622,6 +622,61 @@ WEAPONS_CONFIG = {
              "description": "三球齐发，满屏电光"},
         ],
     },
+
+    "ice_beam": {
+        "name": "冰锥射线",
+        "icon_path": "images/ui/icons/ice_beam.png",
+        "archetype": "beam",
+        "element": "ice",
+        "beam": {"color": (170, 225, 250), "range": 260, "width": 7},
+        "evolution": {
+            "passive": "health", "passive_level": 1, "name": "极寒射线",
+            "damage_mult": 1.5,
+            "extra": {S.RANGE: 380, S.MAX_PENETRATION: 99},
+            "desc": "一道冰线冻穿全场",
+        },
+        "max_level": 5,
+        "levels": [
+            {"level": 1, "effects": {S.DAMAGE: 34, S.ATTACK_SPEED: 1.1, S.RANGE: 260},
+             "description": "短射程直线冰束"},
+            {"level": 2, "effects": {S.DAMAGE: 46, S.ATTACK_SPEED: 1.25, S.RANGE: 270},
+             "description": "更快的冰束"},
+            {"level": 3, "effects": {S.DAMAGE: 60, S.ATTACK_SPEED: 1.4, S.RANGE: 280, S.MAX_PENETRATION: 99},
+             "description": "【质变】贯穿一条线上的所有敌人"},
+            {"level": 4, "effects": {S.DAMAGE: 78, S.ATTACK_SPEED: 1.55, S.RANGE: 300, S.MAX_PENETRATION: 99},
+             "description": "冰束更远更痛"},
+            {"level": 5, "effects": {S.DAMAGE: 100, S.ATTACK_SPEED: 1.7, S.RANGE: 320, S.MAX_PENETRATION: 99},
+             "description": "一条线清到底"},
+        ],
+    },
+
+    "storm_cloud": {
+        "name": "雷暴云",
+        "icon_path": "images/ui/icons/storm_cloud.png",
+        "archetype": "aura",
+        "element": "thunder",
+        "aura": {"color": (196, 158, 246)},
+        "evolution": {
+            "passive": "element_power", "passive_level": 1, "name": "万雷天牢",
+            "damage_mult": 1.6,
+            "extra": {S.RADIUS: 150, S.ATTACK_SPEED: 6.0},
+            "desc": "头顶一片永不散去的雷云",
+        },
+        "max_level": 5,
+        "levels": [
+            {"level": 1, "effects": {S.DAMAGE: 12, S.ATTACK_SPEED: 2.4, S.RADIUS: 70},
+             "description": "头顶常驻雷云，高频电击"},
+            {"level": 2, "effects": {S.DAMAGE: 16, S.ATTACK_SPEED: 2.8, S.RADIUS: 80},
+             "description": "落雷更密"},
+            {"level": 3, "effects": {S.DAMAGE: 22, S.ATTACK_SPEED: 3.2, S.RADIUS: 110},
+             "description": "【质变】雷云张开，罩住半个屏"},
+            {"level": 4, "effects": {S.DAMAGE: 28, S.ATTACK_SPEED: 3.6, S.RADIUS: 125},
+             "description": "范围与频率再提升"},
+            {"level": 5, "effects": {S.DAMAGE: 36, S.ATTACK_SPEED: 4.0, S.RADIUS: 140},
+             "description": "走到哪劈到哪"},
+        ],
+    },
+
 }
 
 
@@ -640,3 +695,76 @@ def get_weapon_config(weapon_type, level=None):
 def get_weapon_base_stats(weapon_type):
     level_config = get_weapon_config(weapon_type, 1)
     return level_config["effects"] if level_config else None
+
+
+# ---------------- 3 级「质变点」 ----------------
+# 每个武器在 3 级不只是加数字，而是换一种打法。
+# 单独放在这里而不是散在各等级里，是为了让「谁在 3 级变强了」一眼能看完。
+LEVEL3_SPIKES = {
+    "knife": {
+        "effects": {S.DAMAGE: 52, S.ATTACK_SPEED: 2.0, S.CAN_PENETRATE: True,
+                    S.MAX_PENETRATION: 3, S.PENETRATION_DAMAGE_REDUCTION: 0.15},
+        "desc": "【质变】飞刀贯穿一列敌人",
+    },
+    "fireball": {
+        "effects": {S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 14},
+        "desc": "【质变】一次两发火球",
+    },
+    "frost_nova": {
+        "effects": {S.PROJECTILES_PER_CAST: 2, S.SPREAD_ANGLE: 16},
+        "desc": "【质变】双发冰锥，钉死一片",
+    },
+    "poison_cloud": {
+        "effects": {S.DAMAGE: 16, S.ATTACK_SPEED: 3.8, S.RADIUS: 110},
+        "desc": "【质变】毒雾范围暴涨到 110",
+    },
+    "orbit_blade": {
+        "effects": {S.DAMAGE: 26, S.PROJECTILES_PER_CAST: 3},
+        "desc": "【质变】三把环刃，清场利器",
+    },
+    "thunder_beam": {
+        "effects": {S.DAMAGE: 84, S.ATTACK_SPEED: 1.1, S.MAX_PENETRATION: 99},
+        "desc": "【质变】贯穿一条线上的所有敌人",
+    },
+    "axe": {
+        "effects": {S.DAMAGE: 125, S.ATTACK_SPEED: 0.95, S.CAN_PENETRATE: True,
+                    S.MAX_PENETRATION: 3, S.PENETRATION_DAMAGE_REDUCTION: 0.15},
+        "desc": "【质变】穿透三个目标",
+    },
+    "poison_dart": {
+        "effects": {S.DAMAGE: 32, S.ATTACK_SPEED: 2.6, S.CAN_PENETRATE: True,
+                    S.MAX_PENETRATION: 2, S.PENETRATION_DAMAGE_REDUCTION: 0.25},
+        "desc": "【质变】可穿透两个目标",
+    },
+    "frost_ring": {
+        "effects": {S.DAMAGE: 19, S.ATTACK_SPEED: 4.1, S.RADIUS: 82,
+                    S.SLOW_PERCENT: 70, S.FREEZE_DURATION: 4.0},
+        "desc": "【质变】踩进去直接冻住 4 秒",
+    },
+    "thunder_orb": {
+        "effects": {S.DAMAGE: 38, S.ATTACK_SPEED: 1.9, S.PROJECTILES_PER_CAST: 2,
+                    S.SPREAD_ANGLE: 14, S.EXPLOSION_RADIUS: 62},
+        "desc": "【质变】双球齐发",
+    },
+    "ice_beam": {
+        "effects": {S.DAMAGE: 60, S.ATTACK_SPEED: 1.4, S.RANGE: 280, S.MAX_PENETRATION: 99},
+        "desc": "【质变】贯穿一条线上的所有敌人",
+    },
+    "storm_cloud": {
+        "effects": {S.DAMAGE: 22, S.ATTACK_SPEED: 3.2, S.RADIUS: 110},
+        "desc": "【质变】雷云张开，罩住半个屏",
+    },
+}
+
+
+def _apply_level3_spikes():
+    for weapon_type, spike in LEVEL3_SPIKES.items():
+        config = WEAPONS_CONFIG.get(weapon_type)
+        if not config or len(config["levels"]) < 3:
+            continue
+        level3 = config["levels"][2]
+        level3["effects"].update(spike["effects"])
+        level3["description"] = spike["desc"]
+
+
+_apply_level3_spikes()

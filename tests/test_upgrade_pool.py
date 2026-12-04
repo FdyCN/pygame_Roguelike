@@ -12,9 +12,11 @@ def test_weapons_have_five_levels():
         assert [lv["level"] for lv in cfg["levels"]] == [1, 2, 3, 4, 5], wtype
 
 
-def test_there_are_ten_weapons():
-    assert len(WEAPONS_CONFIG) == 10
-    for wtype in ("axe", "poison_dart", "frost_ring", "thunder_orb"):
+def test_weapon_roster():
+    # 槽位 6 个，池子必须明显大于 6 才谈得上取舍
+    assert len(WEAPONS_CONFIG) >= 12
+    for wtype in ("axe", "poison_dart", "frost_ring", "thunder_orb",
+                  "ice_beam", "storm_cloud"):
         assert wtype in WEAPONS_CONFIG
 
 

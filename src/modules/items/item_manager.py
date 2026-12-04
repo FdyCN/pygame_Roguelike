@@ -11,6 +11,7 @@ class ItemManager:
 
     def __init__(self):
         self.items = []
+        self.game_time = 0.0
         self.vacuum_timer = 0.0
         self.base_coin_drop_rate = 0.10
         self.base_health_drop_rate = 0.05
@@ -23,9 +24,13 @@ class ItemManager:
 
         luck = getattr(player, "luck", 1.0) if player else 1.0
 
-        # 经验：精英怪掉大份的。落在已有经验球旁边就合并，
-        # 否则一场下来地上会堆两百多颗小碎片（实测过）。
-        exp_value = 45 if elite else 10
+        # 经验：和敌人的血量挂钩（越肉掉越多），再随时间放大，
+        # 这样后期一屏怪能提供的经验跟得上指数增长的需求曲线。
+        from ..enemies.enemy_config import ENEMY_CONFIGS
+        base_hp = ENEMY_CONFIGS.get(enemy_type, {}).get("health", 50)
+        exp_value = max(8, int(base_hp * 0.18 * (1.0 + self.game_time / 420.0)))
+        if elite:
+            exp_value = int(exp_value * 2.5)
         merged = False
         for it in self.items:
             if it.item_type != "exp":
@@ -61,6 +66,7 @@ class ItemManager:
         resource_manager.play_sound("level_up")
 
     def update(self, dt, player):
+        self.game_time += dt
         self.vacuum_timer = max(0.0, self.vacuum_timer - dt)
         vacuum = self.vacuum_timer > 0
         for item in list(self.items):

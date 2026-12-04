@@ -23,15 +23,20 @@ def test_every_weapon_has_an_evolution():
         evo = cfg.get("evolution")
         assert evo, wtype
         assert evo["name"] and evo["passive"]
-        assert evo["passive_level"] == 5, f"{wtype} 的进化要求应该是被动满级"
+        # 只要求「持有」对应被动，不要求被动满级
+        assert evo["passive_level"] == 1, f"{wtype} 的进化只要求持有被动"
 
 
-def test_evolution_needs_both_maxed(game):
+def test_evolution_needs_weapon_max_and_passive_owned(game):
     player = game.player
-    _max_weapon(player, "knife")
-    assert available_evolutions(player) == [], "被动没满级不该给进化"
+    # 武器没满级：不给
+    game.upgrade_manager.passive_upgrades["attack_power"]
+    player.apply_passive_upgrade("attack_power", 1,
+                                 game.upgrade_manager.passive_upgrades["attack_power"].levels[0].effects)
+    assert available_evolutions(player) == [], "武器没满级不该给进化"
 
-    _max_passive(game, "attack_power")
+    # 武器满级 + 被动只需 1 级
+    _max_weapon(player, "knife")
     evolutions = available_evolutions(player)
     assert evolutions and evolutions[0][0].type == "knife"
 

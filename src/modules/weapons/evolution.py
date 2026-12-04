@@ -8,9 +8,10 @@ import pygame
 from ..resource_manager import resource_manager
 from .weapon_stats import WeaponStatType
 
-# 武器满级 + 指定被动满级，两个条件都满足才会从宝箱里出隐藏武器
+# 条件：武器满级 + **持有**对应被动（被动等级不限）
+# 原来要求被动也满级，实际太难达成 —— 一局拿不到那么多次升级
 REQUIRED_WEAPON_LEVEL = 5
-REQUIRED_PASSIVE_LEVEL = 5
+REQUIRED_PASSIVE_LEVEL = 1
 
 
 class EvolutionOption:
@@ -51,8 +52,8 @@ def available_evolutions(player):
         if not spec:
             continue
         need = spec.get("passive")
-        need_level = spec.get("passive_level", 5)
-        # 必须「武器满级 + 对应被动也满级」才给隐藏武器
+        need_level = spec.get("passive_level", REQUIRED_PASSIVE_LEVEL)
+        # 武器满级 + 身上有这个被动（任意等级）就能进化
         if player.passive_levels.get(need, 0) >= need_level:
             result.append((weapon, spec))
     return result
@@ -68,10 +69,10 @@ def missing_requirements(player):
         if not spec or getattr(weapon, "evolved", False):
             continue
         need = spec.get("passive")
-        need_level = spec.get("passive_level", 5)
+        need_level = spec.get("passive_level", REQUIRED_PASSIVE_LEVEL)
         have = player.passive_levels.get(need, 0)
         if weapon.level >= REQUIRED_WEAPON_LEVEL and have < need_level:
-            hints.append(f"{weapon.name} 已满级，还差「{need}」被动 Lv{need_level}")
+            hints.append(f"{weapon.name} 已满级，还差「{need}」被动")
         elif have >= need_level and weapon.level < REQUIRED_WEAPON_LEVEL:
             hints.append(f"「{weapon.name}」升到 Lv{REQUIRED_WEAPON_LEVEL} 即可进化")
     return hints
