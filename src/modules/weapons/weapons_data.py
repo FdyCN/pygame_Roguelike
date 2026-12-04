@@ -31,6 +31,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
         "evolution": {
+            "special": "boomerang",
             "passive": "attack_power", "passive_level": 1, "name": "千刃",
             "damage_mult": 1.6,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.MAX_PENETRATION: 8,
@@ -120,6 +121,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "fireball_cast",
         "projectile": PROJ_FIRE,
         "evolution": {
+            "special": "split_burst",
             "passive": "element_power", "passive_level": 1, "name": "炼狱",
             "damage_mult": 1.5,
             "extra": {S.EXPLOSION_RADIUS: 140, S.BURN_DAMAGE: 40, S.BURN_DURATION: 8},
@@ -206,6 +208,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "frost_nova_cast",
         "projectile": PROJ_ICE,
         "evolution": {
+            "special": "freeze_burst",
             "passive": "element_power", "passive_level": 1, "name": "绝对零度",
             "damage_mult": 1.5,
             "extra": {S.PROJECTILES_PER_CAST: 3, S.SLOW_PERCENT: 90, S.EXPLOSION_RADIUS: 120},
@@ -291,6 +294,7 @@ WEAPONS_CONFIG = {
         "element": "poison",
         "aura": {"color": (150, 210, 100)},
         "evolution": {
+            "special": "creep",
             "passive": "element_power", "passive_level": 1, "name": "瘟疫",
             "damage_mult": 1.6,
             "extra": {S.RADIUS: 130},
@@ -346,6 +350,7 @@ WEAPONS_CONFIG = {
             "orbit_speed": 2.8,
         },
         "evolution": {
+            "special": "double_orbit",
             "passive": "crit_chance", "passive_level": 1, "name": "剑阵",
             "damage_mult": 1.6,
             "extra": {S.PROJECTILES_PER_CAST: 7},
@@ -409,6 +414,7 @@ WEAPONS_CONFIG = {
         "element": "thunder",
         "beam": {"color": (200, 160, 255), "range": 300, "width": 9},
         "evolution": {
+            "special": "sweep_beam",
             "passive": "crit_chance", "passive_level": 1, "name": "天罚",
             "damage_mult": 1.8,
             "extra": {S.RANGE: 420},
@@ -461,6 +467,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "knife_throw",
         "projectile": PROJ_AXE,
         "evolution": {
+            "special": "boomerang",
             "passive": "attack_power", "passive_level": 1, "name": "处刑",
             "damage_mult": 1.7,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 36},
@@ -509,6 +516,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "knife_throw",
         "projectile": PROJ_KNIFE,
         "evolution": {
+            "special": "rain_darts",
             "passive": "speed", "passive_level": 1, "name": "毒雨",
             "damage_mult": 1.5,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 30},
@@ -552,6 +560,7 @@ WEAPONS_CONFIG = {
         "element": "ice",
         "fire_sound": "frost_nova_cast",
         "evolution": {
+            "special": "frozen_ring",
             "passive": "health", "passive_level": 1, "name": "永冻",
             "damage_mult": 1.4,
             "extra": {S.RADIUS: 140, S.SLOW_PERCENT: 90},
@@ -590,6 +599,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "fireball_cast",
         "projectile": PROJ_THUNDER,
         "evolution": {
+            "special": "chain_bolt",
             "passive": "crit_chance", "passive_level": 1, "name": "雷暴",
             "damage_mult": 1.6,
             "extra": {S.PROJECTILES_PER_CAST: 4, S.SPREAD_ANGLE: 26},
@@ -630,6 +640,7 @@ WEAPONS_CONFIG = {
         "element": "ice",
         "beam": {"color": (170, 225, 250), "range": 260, "width": 7},
         "evolution": {
+            "special": "radial_beams",
             "passive": "health", "passive_level": 1, "name": "极寒射线",
             "damage_mult": 1.5,
             "extra": {S.RANGE: 380, S.MAX_PENETRATION: 99},
@@ -657,6 +668,7 @@ WEAPONS_CONFIG = {
         "element": "thunder",
         "aura": {"color": (196, 158, 246)},
         "evolution": {
+            "special": "double_aura",
             "passive": "element_power", "passive_level": 1, "name": "万雷天牢",
             "damage_mult": 1.6,
             "extra": {S.RADIUS: 150, S.ATTACK_SPEED: 6.0},
@@ -685,6 +697,7 @@ WEAPONS_CONFIG = {
         "fire_sound": "fireball_cast",
         "aura": {"color": (236, 122, 58)},
         "evolution": {
+            "special": "radial_ring",
             "passive": "element_power", "passive_level": 1, "name": "炼狱之环",
             "damage_mult": 1.6,
             "extra": {S.RADIUS: 150, S.ATTACK_SPEED: 6.0},
@@ -717,6 +730,7 @@ WEAPONS_CONFIG = {
         "element": "fire",
         "beam": {"color": (255, 150, 70), "range": 280, "width": 11},
         "evolution": {
+            "special": "radial_beams",
             "passive": "crit_chance", "passive_level": 1, "name": "焚天",
             "damage_mult": 1.6,
             "extra": {S.RANGE: 400, S.MAX_PENETRATION: 99},

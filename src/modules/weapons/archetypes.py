@@ -13,6 +13,8 @@ import math
 
 import pygame
 
+from .weapon_stats import WeaponStatType
+
 from .projectile import Projectile
 
 TRAIL_COLORS = {
@@ -71,6 +73,7 @@ class ProjectileArchetype:
     def render(self, weapon, screen, camera_x, camera_y):
         for p in weapon.projectiles:
             p.evolved = getattr(weapon, "evolved", False)
+            p.special = getattr(weapon, "special", None)
             p.render(screen, camera_x, camera_y)
 
 
@@ -154,18 +157,23 @@ class OrbitArchetype:
 
         px, py = weapon.player.world_x, weapon.player.world_y
         blade_hit = 9
-        for i in range(count):
-            a = self.angle + math.tau * i / count
-            bx = px + math.cos(a) * radius
-            by = py + math.sin(a) * radius
-            for enemy in list(enemies):
-                if not enemy.alive() or id(enemy) in self.cooldowns:
-                    continue
-                if math.hypot(enemy.rect.centerx - bx, enemy.rect.centery - by) < \
-                        enemy.rect.width / 2 + blade_hit:
+        # 剑阵：第二圈反向转，半径略大，视觉上就是「双环」
+        rings = [(self.angle, radius)]
+        if getattr(weapon, "special", None) == "double_orbit":
+            rings.append((-self.angle * 0.85, radius * 1.45))
+        for ring_angle, ring_radius in rings:
+            for i in range(count):
+                a = ring_angle + math.tau * i / count
+                bx = px + math.cos(a) * ring_radius
+                by = py + math.sin(a) * ring_radius
+                for enemy in list(enemies):
+                    if not enemy.alive() or id(enemy) in self.cooldowns:
+                        continue
+                    if math.hypot(enemy.rect.centerx - bx, enemy.rect.centery - by) > \
+                            blade_hit + enemy.rect.width / 2:
+                        continue
                     weapon.deal_damage(enemy, weapon.current_stats.get(WeaponStatType.DAMAGE, 10))
-                    self.cooldowns[id(enemy)] = 0.35
-
+                    self.cooldowns[id(enemy)] = 0.18
     def render(self, weapon, screen, camera_x, camera_y):
         from ..resource_manager import resource_manager
         from .weapon_stats import WeaponStatType
@@ -173,6 +181,9 @@ class OrbitArchetype:
         count = max(1, int(weapon.current_stats.get(WeaponStatType.PROJECTILES_PER_CAST, 1)))
         radius = float(self.cfg.get("orbit_radius", 44))
         img = resource_manager.load_image(self.cfg["sprite"])
+        rings = [(self.angle, radius)]
+        if getattr(weapon, "special", None) == "double_orbit":
+            rings.append((-self.angle * 0.85, radius * 1.45))
         px = weapon.player.world_x - camera_x + screen.get_width() // 2
         py = weapon.player.world_y - camera_y + screen.get_height() // 2
         for i in range(count):
@@ -191,6 +202,7 @@ class BeamArchetype:
     def __init__(self, config):
         self.cfg = config or {}
         self.beams = []   # [(x1,y1,x2,y2,life,color)]
+        self.sweeps = []  # 进化「天罚」：绕玩家扫一圈的光束
 
     def update(self, weapon, dt, enemies):
         from .weapon_stats import WeaponStatType
@@ -201,12 +213,22 @@ class BeamArchetype:
             if b[4] - dt <= 0:
                 self.beams.pop(i)
 
+        # 扫射推进：每一帧扫过一个角度，扫到哪打到哪
+        self._update_sweeps(weapon, dt, enemies)
+
         if not enemies or not weapon.can_attack():
             return
         direction = weapon.aim_direction(enemies)
         if not direction:
             return
         weapon.attack_timer = 0
+
+        if getattr(weapon, "special", None) == "sweep_beam":
+            self._start_sweep(weapon, direction)
+            return
+        if getattr(weapon, "special", None) == "radial_beams":
+            self._fire_radial(weapon, direction, enemies)
+            return
 
         px, py = weapon.player.world_x, weapon.player.world_y
         reach = float(weapon.current_stats.get(WeaponStatType.RANGE,
@@ -230,8 +252,105 @@ class BeamArchetype:
         from ..effects import fx
         fx.add_trauma(0.10)
 
+    # ---------------- 进化机制 ----------------
+
+    def _start_sweep(self, weapon, direction):
+        """天罚：两道 180° 光束，从瞄准方向开始绕着玩家扫 360°。"""
+        start = math.atan2(direction[1], direction[0])
+        self.sweeps.append({
+            "angle": start,
+            "end": start + math.tau,
+            "radius": float(weapon.current_stats.get(WeaponStatType.RANGE, 420)),
+            "hit": set(),
+            "life": 0.55,
+            "total": 0.55,
+            "color": self.cfg.get("color", (190, 150, 240)),
+        })
+        from ..effects import fx
+        fx.add_flash(0.10, (200, 180, 255))
+
+    def _update_sweeps(self, weapon, dt, enemies):
+        if not self.sweeps:
+            return
+        for sw in list(self.sweeps):
+            step = (sw["end"] - sw["angle"]) * (dt / max(0.01, sw["life"]))
+            prev = sw["angle"]
+            sw["angle"] += step
+            sw["life"] -= dt
+            px, py = weapon.player.world_x, weapon.player.world_y
+            dmg = weapon.current_stats.get(WeaponStatType.DAMAGE, 20)
+            for enemy in list(enemies):
+                if not enemy.alive() or id(enemy) in sw["hit"]:
+                    continue
+                ex, ey = enemy.rect.centerx, enemy.rect.centery
+                dist = math.hypot(ex - px, ey - py)
+                if dist > sw["radius"]:
+                    continue
+                ang = math.atan2(ey - py, ex - px)
+                # 光束是「两条对穿」的，所以角度差要按 180° 折叠
+                for base in (sw["angle"], sw["angle"] + math.pi):
+                    if self._angle_between(ang, prev, base) or self._angle_close(ang, base, 0.16):
+                        sw["hit"].add(id(enemy))
+                        weapon.deal_damage(enemy, dmg)
+                        break
+            if sw["life"] <= 0:
+                self.sweeps.remove(sw)
+
+    @staticmethod
+    def _angle_between(ang, a, b):
+        """ang 是否落在 a→b 这段扫过的弧里（弧度，允许绕圈）。"""
+        def norm(x):
+            return x % math.tau
+        a, b, ang = norm(a), norm(b), norm(ang)
+        if a <= b:
+            return a - 0.02 <= ang <= b + 0.02
+        return ang >= a - 0.02 or ang <= b + 0.02
+
+    @staticmethod
+    def _angle_close(ang, b, tol):
+        d = abs((ang - b + math.pi) % math.tau - math.pi)
+        return d <= tol
+
+    def _fire_radial(self, weapon, direction, enemies):
+        """焚天 / 极寒射线：三道 120° 的光束同时射出。"""
+        px, py = weapon.player.world_x, weapon.player.world_y
+        reach = float(weapon.current_stats.get(WeaponStatType.RANGE, 400))
+        base = math.atan2(direction[1], direction[0])
+        color = self.cfg.get("color", (190, 150, 240))
+        dmg = weapon.current_stats.get(WeaponStatType.DAMAGE, 20)
+        width = float(self.cfg.get("width", 10))
+        for i in range(3):
+            ang = base + math.tau * i / 3
+            x2 = px + math.cos(ang) * reach
+            y2 = py + math.sin(ang) * reach
+            self.beams.append((px, py, x2, y2, 0.14, color))
+            for enemy in list(enemies):
+                if not enemy.alive():
+                    continue
+                ex, ey = enemy.rect.centerx, enemy.rect.centery
+                dx, dy = x2 - px, y2 - py
+                length2 = dx * dx + dy * dy or 1
+                t = max(0.0, min(1.0, ((ex - px) * dx + (ey - py) * dy) / length2))
+                cx, cy = px + dx * t, py + dy * t
+                if math.hypot(ex - cx, ey - cy) <= width / 2 + enemy.rect.width / 2:
+                    weapon.deal_damage(enemy, dmg)
+
     def render(self, weapon, screen, camera_x, camera_y):
         evolved = getattr(weapon, "evolved", False)
+        for sw in self.sweeps:
+            px, py = weapon.player.world_x, weapon.player.world_y
+            sx = int(px - camera_x + screen.get_width() // 2)
+            sy = int(py - camera_y + screen.get_height() // 2)
+            a = max(0.0, min(1.0, sw["life"] / max(0.01, sw["total"])))
+            r = int(sw["radius"])
+            color = sw["color"]
+            for base in (sw["angle"], sw["angle"] + math.pi):
+                ex = sx + math.cos(base) * r
+                ey = sy + math.sin(base) * r
+                pygame.draw.line(screen, tuple(int(c * 0.5) for c in color),
+                                 (sx, sy), (ex, ey), max(2, int(22 * a)))
+                pygame.draw.line(screen, color, (sx, sy), (ex, ey), max(2, int(13 * a)))
+                pygame.draw.line(screen, (255, 255, 255), (sx, sy), (ex, ey), max(1, int(5 * a)))
         for (x1, y1, x2, y2, life, color) in self.beams:
             a = max(0.0, min(1.0, life / 0.12))
             sx1 = int(x1 - camera_x + screen.get_width() // 2)

@@ -62,12 +62,14 @@ class Weapon:
 
         self.icon_path = config.get("icon_path")
         self.evolved = False
+        self.special = None       # 进化后的独特机制（不是数值）
 
     def evolve(self, spec):
         """进化：名字/图标换掉，数值在一次满级基础上再抬一档。"""
         if self.evolved:
             return False
         self.evolved = True
+        self.special = spec.get("special")
         self.name = spec.get("name", self.name)
         # 进化图标按「原图标的文件名」推导（frost_nova 用的是 nova.png）
         stem = os.path.basename(self.icon_path or "").rsplit(".", 1)[0]

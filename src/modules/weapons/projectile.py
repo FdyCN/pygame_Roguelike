@@ -26,7 +26,7 @@ class Projectile:
         "lifetime", "base_image", "image", "rect", "hit_ids",
         "pierce_left", "pierce_reduction", "homing", "target", "explode",
         "explosion_radius", "element", "dead", "trail_timer", "spin", "angle",
-        "evolved",
+        "evolved", "special", "returning", "spawned", "_half_life",
     )
 
     def __init__(self, weapon, x, y, nx, ny, stats, config):
@@ -52,6 +52,10 @@ class Projectile:
         self.element = weapon.element
 
         self.evolved = False
+        self.special = None
+        self.returning = False     # 千刃/处刑：飞到尽头往回折
+        self.spawned = False       # 炼狱：分裂标记，避免无限分裂
+        self._half_life = float(config.get("lifetime", 1.2)) * 0.5
         self.target = None
         self.hit_ids = set()
         self.dead = False
@@ -91,6 +95,10 @@ class Projectile:
         self.world_y += self.ny * self.speed * dt
         self.rect.center = (int(self.world_x), int(self.world_y))
 
+        if self.special == "boomerang" and not self.returning and self.lifetime <= self._half_life:
+            self.returning = True
+            self.hit_ids.clear()          # 折返可以再打一次
+            self.nx, self.ny = -self.nx, -self.ny
         self.lifetime -= dt
         if self.lifetime <= 0:
             self.dead = True
@@ -115,6 +123,22 @@ class Projectile:
         self.nx /= norm
         self.ny /= norm
 
+    def _split(self):
+        """炼狱：炸开之后分出 3 个更小的火球继续飞。"""
+        import math
+        for i in range(3):
+            angle = math.tau * i / 3 + 0.4
+            child = Projectile(
+                self.weapon, self.world_x, self.world_y,
+                {"speed": self.speed * 0.85, "damage": int(self.damage * 0.45),
+                 "lifetime": 0.9, "image": self.base_image,
+                 "explode": False, "element": self.element},
+            )
+            child.nx, child.ny = math.cos(angle), math.sin(angle)
+            child.special = None
+            child.spawned = True
+            self.weapon.projectiles.append(child)
+
     def kill(self):
         """和 pygame Sprite 的接口对齐，Game 里统一调 kill()。"""
         self.dead = True
@@ -129,10 +153,29 @@ class Projectile:
             self.weapon.explode(self.world_x, self.world_y, self.explosion_radius,
                                 self.damage, enemies, exclude=enemy)
             self.weapon.deal_damage(enemy, self.damage)
+            if self.special == "split_burst" and not self.spawned:
+                self.spawned = True
+                self._split()
             self.dead = True
             return True
 
         self.weapon.deal_damage(enemy, self.damage)
+
+        # 雷暴：命中后向附近两个敌人跳一次电弧
+        if self.special == "chain_bolt" and not self.returning:
+            self.returning = True          # 一次弹体只连锁一次
+            import math
+            near = [e for e in enemies
+                    if e.alive() and e is not enemy
+                    and math.hypot(e.rect.centerx - enemy.rect.centerx,
+                                   e.rect.centery - enemy.rect.centery) <= 110]
+            near.sort(key=lambda e: math.hypot(e.rect.centerx - enemy.rect.centerx,
+                                               e.rect.centery - enemy.rect.centery))
+            from ..effects import fx
+            for other in near[:2]:
+                self.weapon.deal_damage(other, int(self.damage * 0.6))
+                fx.add_pop("感电", other.rect.centerx, other.rect.top - 6,
+                           (190, 220, 255), 16, cooldown=0.6)
 
         if self.pierce_left > 0:
             self.pierce_left -= 1
