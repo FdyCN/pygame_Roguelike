@@ -63,7 +63,7 @@ HERO_CONFIGS = {
             "element_power": 0.0,
             "shield": 0.0,
         },
-        "starting_weapon": "knife",
+        "starting_weapon": "orbit_blade",
         "unlock_condition": None,
     },
     "pink_man": {
@@ -85,7 +85,7 @@ HERO_CONFIGS = {
             "element_power": 0.0,
             "shield": 0.0,
         },
-        "starting_weapon": "frost_nova",
+        "starting_weapon": "poison_cloud",
         "unlock_condition": None,
     },
     "virtual_guy": {
@@ -107,7 +107,7 @@ HERO_CONFIGS = {
             "element_power": 0.0,
             "shield": 0.0,
         },
-        "starting_weapon": "fireball",
+        "starting_weapon": "thunder_beam",
         "unlock_condition": None,
     },
 }

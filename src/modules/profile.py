@@ -10,6 +10,7 @@ import os
 PROFILE_PATH = os.path.join("saves", "profile.json")
 
 DEFAULT_HEROES = ["ninja_frog"]
+DEFAULT_MAPS = ["arena_moss"]
 
 
 def _default():
@@ -18,6 +19,7 @@ def _default():
         "coins": 0,
         "unlocked_heroes": list(DEFAULT_HEROES),
         "unlocked_weapons": [],
+        "unlocked_maps": list(DEFAULT_MAPS),
         "permanent": {},          # {"max_health": 3, ...}
         "achievements": {},       # {"first_blood": "2026-12-04 ..."}
         "stats": {
@@ -91,11 +93,6 @@ class Profile:
     def unlock_hero(self, hero_id):
         if hero_id not in self.data["unlocked_heroes"]:
             self.data["unlocked_heroes"].append(hero_id)
-
-    def is_weapon_unlocked(self, weapon_type):
-        # 空列表 = 全部可用（默认行为），非空时只给列表里的
-        unlocked = self.data.get("unlocked_weapons") or []
-        return not unlocked or weapon_type in unlocked
 
     # ---------------- 永久强化 ----------------
 

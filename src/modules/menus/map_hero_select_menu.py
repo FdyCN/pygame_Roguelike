@@ -150,6 +150,12 @@ class MapHeroSelectMenu:
     def _click(self, kind, item_id):
         """点一下：选中并锁定；点已锁定的那一项：解锁。"""
         if kind == "map":
+            if not self._map_unlocked(item_id):
+                from ..unlocks import buy
+                ok, _ = buy(self.profile, "map", item_id) if self.profile else (False, "")
+                resource_manager.play_sound("upgrade" if ok else "menu_move")
+                if not ok:
+                    return
             if self.pinned["map"] and self.selected_map == item_id:
                 self.pinned["map"] = False
                 resource_manager.play_sound("menu_select")
@@ -158,8 +164,8 @@ class MapHeroSelectMenu:
             self.pinned["map"] = True
         else:
             if not self._hero_unlocked(item_id):
-                from ..unlocks import buy_hero
-                ok, _ = buy_hero(self.profile, item_id) if self.profile else (False, "")
+                from ..unlocks import buy
+                ok, _ = buy(self.profile, "hero", item_id) if self.profile else (False, "")
                 resource_manager.play_sound("upgrade" if ok else "menu_move")
                 if not ok:
                     return
@@ -171,10 +177,17 @@ class MapHeroSelectMenu:
             self.pinned["hero"] = True
         resource_manager.play_sound("menu_select")
 
-    def _hero_unlocked(self, hero_id):
+    def _unlocked(self, kind, item_id):
         if self.profile is None:
             return True
-        return hero_id in self.profile.data["unlocked_heroes"]
+        from ..unlocks import status
+        return status(self.profile, kind, item_id)[0]
+
+    def _hero_unlocked(self, hero_id):
+        return self._unlocked("hero", hero_id)
+
+    def _map_unlocked(self, map_id):
+        return self._unlocked("map", map_id)
 
     # ---------------- 渲染 ----------------
 
@@ -204,6 +217,13 @@ class MapHeroSelectMenu:
                        PALETTE["panel_light"] if selected else PALETTE["panel"],
                        PALETTE["gold"] if selected else PALETTE["line"], 3 if selected else 2)
             self.screen.blit(self._map_preview(m, (pw, ph)), rect)
+            if not self._map_unlocked(m["id"]):
+                veil = pygame.Surface((pw, ph), pygame.SRCALPHA)
+                veil.fill((8, 10, 16, 195))
+                self.screen.blit(veil, rect)
+                from ..unlocks import status
+                _, reason, cost = status(self.profile, "map", m["id"])
+                self._draw_lock(rect, reason, cost)
             if selected and self.pinned["map"]:
                 self._draw_pin(rect)
             if not selected:
@@ -235,13 +255,9 @@ class MapHeroSelectMenu:
                 veil = pygame.Surface((hw, hh), pygame.SRCALPHA)
                 veil.fill((8, 10, 16, 190))
                 self.screen.blit(veil, rect)
-                from ..unlocks import hero_cost
-                _, cost = hero_cost(self.profile, hero["id"])
-                lock = render_text("未解锁", PALETTE["text_dim"], 24)
-                self.screen.blit(lock, lock.get_rect(center=(rect.centerx, rect.centery - 14)))
-                price = render_text(f"{cost} 金币",
-                                    PALETTE["gold"] if self.profile.coins >= cost else (150, 120, 120), 24)
-                self.screen.blit(price, price.get_rect(center=(rect.centerx, rect.centery + 16)))
+                from ..unlocks import status
+                _, reason, cost = status(self.profile, "hero", hero["id"])
+                self._draw_lock(rect, reason, cost)
             if selected and self.pinned["hero"]:
                 self._draw_pin(rect)
             name = render_text(hero["name"], PALETTE["text"] if selected else PALETTE["text_dim"], 24)
@@ -262,6 +278,28 @@ class MapHeroSelectMenu:
             draw_panel(self.screen, rect, fill, PALETTE["gold"] if hover else PALETTE["line"], 2)
             t = render_text(text, (255, 240, 200) if hover else PALETTE["text"], 24)
             self.screen.blit(t, t.get_rect(center=rect.center))
+
+    def _draw_lock(self, rect, reason, cost):
+        """锁着的格子：未解锁 + 条件 + 价格。格子窄，文字要短。"""
+        title = render_text("未解锁", PALETTE["text_dim"], 24)
+        self.screen.blit(title, title.get_rect(center=(rect.centerx, rect.centery - 26)))
+
+        label, color = "", PALETTE["text"]
+        if reason.startswith("需要成就："):
+            label, color = "★ " + reason.split("：", 1)[1], PALETTE["gold"]
+        elif cost:
+            enough = self.profile.coins >= cost
+            label = f"{cost} 金币"
+            color = PALETTE["gold"] if enough else (150, 120, 120)
+        if label:
+            cond = render_text(label, color, 24)
+            self.screen.blit(cond, cond.get_rect(center=(rect.centerx, rect.centery)))
+
+        # 成就 + 金币双条件：金币另起一行
+        if reason.startswith("需要成就：") and cost:
+            enough = self.profile.coins >= cost
+            price = render_text(f"{cost} 金币", PALETTE["gold"] if enough else (150, 120, 120), 24)
+            self.screen.blit(price, price.get_rect(center=(rect.centerx, rect.centery + 24)))
 
     def _draw_pin(self, rect):
         """右上角一枚「已锁定」的勾选徽章。"""

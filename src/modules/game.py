@@ -119,7 +119,7 @@ class Game:
         self.player = Player(map_width // 2, map_height // 2, hero_id)
         self.player.sync_rect()
         self.player.game = self
-        from .unlocks import available_weapons
+        from .unlocks import available_weapons, available_maps
         self.player.available_weapons = available_weapons(self.profile)
         self._apply_meta_upgrades()
         self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0}

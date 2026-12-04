@@ -112,40 +112,90 @@ def test_no_profile_written_to_repo_saves():
 
 
 def test_unlock_tables_are_consistent():
-    from modules.unlocks import HERO_UNLOCKS, WEAPON_UNLOCKS
+    from modules.unlocks import UNLOCKS
     from modules.hero_config import HERO_CONFIGS
+    from modules.maps_config import MAPS
     from modules.weapons.weapons_data import WEAPONS_CONFIG
 
-    assert set(HERO_UNLOCKS) == set(HERO_CONFIGS), "英雄解锁表要和英雄表对齐"
-    assert set(WEAPON_UNLOCKS) == set(WEAPONS_CONFIG), "武器解锁表要和武器表对齐"
-    # 至少留一个是免费的，否则新玩家没东西玩
-    assert sum(1 for c in HERO_UNLOCKS.values() if c == 0) >= 1
-    assert sum(1 for c in WEAPON_UNLOCKS.values() if c == 0) >= 4
+    kinds = {"hero": set(HERO_CONFIGS), "map": {m["id"] for m in MAPS},
+             "weapon": set(WEAPONS_CONFIG)}
+    for kind, ids in kinds.items():
+        listed = {k.split(":", 1)[1] for k in UNLOCKS if k.startswith(kind + ":")}
+        assert listed == ids, f"{kind} 解锁表和配置对不上：{listed ^ ids}"
+
+    # 每个类别至少留一个免费项，新玩家要有东西玩
+    for kind in kinds:
+        free = [k for k, v in UNLOCKS.items()
+                if k.startswith(kind + ":") and not v.get("coins") and not v.get("achievement")]
+        assert free, f"{kind} 至少要有一个免费项"
 
 
-def test_buy_hero_and_weapon(tmp_path):
-    from modules.unlocks import available_weapons, buy_hero, buy_weapon, hero_cost, weapon_cost
+def test_default_available(tmp_path):
+    from modules.unlocks import available_heroes, available_maps, available_weapons
+
+    p = _fresh(tmp_path)
+    assert len(available_heroes(p)) == 1
+    assert len(available_maps(p)) == 1
+    assert len(available_weapons(p)) >= 4
+
+
+def test_buy_with_coins(tmp_path):
+    from modules.unlocks import available_weapons, buy, status
 
     p = _fresh(tmp_path)
     before = len(available_weapons(p))
-    assert not hero_cost(p, "mask_dude")[0]
+    ok, reason, _cost = status(p, "weapon", "axe")
+    assert not ok and "金币" in reason
 
     p.add_coins(1000)
-    ok, _ = buy_weapon(p, "axe")
-    assert ok and len(available_weapons(p)) == before + 1
-    ok, _ = buy_hero(p, "mask_dude")
-    assert ok and p.is_hero_unlocked("mask_dude")
+    assert buy(p, "weapon", "axe")[0]
+    assert len(available_weapons(p)) == before + 1
 
-    # 没钱买不了
-    poor = _fresh(tmp_path / "poor")
-    ok, why = buy_hero(poor, "mask_dude")
-    assert not ok and "金币" in why
+
+def test_achievement_only_unlock(tmp_path):
+    """有的内容只能靠成就，钱再多也买不到。"""
+    from modules.unlocks import available_heroes, buy
+
+    p = _fresh(tmp_path)
+    p.add_coins(99999)
+    ok, reason = buy(p, "hero", "virtual_guy")
+    assert not ok and "成就" in reason
+    assert "virtual_guy" not in available_heroes(p)
+
+    p.grant_achievement("killer_1500")
+    assert buy(p, "hero", "virtual_guy")[0]
+    assert "virtual_guy" in available_heroes(p)
+
+
+def test_dual_requirement_needs_both(tmp_path):
+    """成就 + 金币双条件：缺一个都不行。"""
+    from modules.unlocks import buy, status
+
+    p = _fresh(tmp_path)
+    p.add_coins(99999)
+    assert not buy(p, "map", "arena_frost")[0], "没成就不能买"
+
+    p2 = _fresh(tmp_path / "b")
+    p2.grant_achievement("survive_5")
+    assert not buy(p2, "map", "arena_frost")[0], "没金币不能买"
+
+    p2.add_coins(1000)
+    assert buy(p2, "map", "arena_frost")[0]
+
+
+def test_achievement_grants_free_content(tmp_path):
+    """成就达成时，纯成就条件的内容直接送出。"""
+    from modules.unlocks import available_heroes
+
+    p = _fresh(tmp_path)
+    summary = {"kills": 2000, "seconds": 100, "victory": False, "level": 10,
+               "coins": 0, "damage_taken": 1, "evolutions": 0, "reactions": 0}
+    settle(p, summary)
+    assert "virtual_guy" in available_heroes(p), "灾厄应该直接送虚拟仔"
 
 
 def test_locked_weapons_stay_out_of_upgrade_pool(game):
     """没解锁的武器不能出现在三选一里。"""
-    from modules.unlocks import available_weapons
-
     game.player.available_weapons = {"knife", "fireball"}
     names = set()
     for _ in range(200):
@@ -154,15 +204,3 @@ def test_locked_weapons_stay_out_of_upgrade_pool(game):
     from modules.weapons.weapons_data import WEAPONS_CONFIG
     locked = [v["name"] for k, v in WEAPONS_CONFIG.items() if k not in ("knife", "fireball")]
     assert not (set(locked) & names), f"出现了未解锁武器: {set(locked) & names}"
-
-
-def test_achievement_grants_unlock(tmp_path):
-    from modules.unlocks import ACHIEVEMENT_UNLOCKS
-
-    p = _fresh(tmp_path)
-    target = ACHIEVEMENT_UNLOCKS["clear_15"]
-    assert not p.is_hero_unlocked(target)
-    summary = {"kills": 10, "seconds": 900, "victory": True, "level": 30,
-               "coins": 0, "damage_taken": 1, "evolutions": 0, "reactions": 0}
-    settle(p, summary)
-    assert p.is_hero_unlocked(target), "通关应该解锁对应英雄"
