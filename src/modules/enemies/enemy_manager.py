@@ -145,8 +145,9 @@ class EnemyManager:
         for enemy in list(self.enemies):
             enemy.update(dt, player)
             if not enemy.alive():
+                is_boss = getattr(enemy, "scale", 1.0) >= 1.8
                 self._dead_events.append((enemy.type, enemy.rect.centerx,
-                                          enemy.rect.centery, enemy.elite))
+                                          enemy.rect.centery, enemy.elite, is_boss))
                 self.enemies.remove(enemy)
 
     def pop_dead(self):

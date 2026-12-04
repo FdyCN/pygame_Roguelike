@@ -126,7 +126,7 @@ class Item(pygame.sprite.Sprite):
             self.frames, self.frame_dur = _magnet_frames()
             self.draw_size = self.frames[0].get_size()
         elif item_type == "chest":
-            self.value = 0
+            self.value = value or 1      # 这个宝箱能开几张卡
             img = resource_manager.load_image(f"{PA_ITEMS}/Boxes/Box1/Idle.png")
             self.frames = [pygame.transform.scale(img, (img.get_width() * 2, img.get_height() * 2))]
             self.frame_dur = 1.0

@@ -451,7 +451,7 @@ class UpgradeMenu(Menu):
         self.rerolls = 0
         self.mode = "level"
 
-    def show_chest(self, player, game):
+    def show_chest(self, player, game, cards_left=1):
         """宝箱：有可进化的武器就必给一个进化位，否则随机升级武器/被动。"""
         from .weapons.evolution import available_evolutions
 
@@ -459,6 +459,7 @@ class UpgradeMenu(Menu):
         self.player = player
         self.game = game
         self.mode = "chest"
+        self.cards_left = cards_left
         self.index = 0
         self.rerolls = 0
         if player:
@@ -588,7 +589,8 @@ class UpgradeMenu(Menu):
         dim(self.screen, 165)
         draw_panel(self.screen, self.rect, PALETTE["panel"], PALETTE["line_bright"], 2)
         if self.mode == "chest":
-            title = "宝 箱"
+            left = getattr(self, "cards_left", 1)
+            title = "宝 箱" if left <= 1 else f"宝 箱　（还能开 {left} 张）"
         else:
             title = f"升级！选择一项  (Lv.{self.player.level if self.player else 1})"
         t = render_text(title, PALETTE["gold"], 36)

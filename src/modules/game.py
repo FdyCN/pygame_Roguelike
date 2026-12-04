@@ -33,7 +33,8 @@ class Game:
         self.paused = False
         self.game_over = False
         self.victory = False
-        self.pending_chests = 0
+        self.chest_queue = []
+        self.chest_cards_left = 0
         self._pause_snapshot = None
         self.in_main_menu = True
         self.in_map_hero_select = False
@@ -378,16 +379,23 @@ class Game:
         self.upgrade_menu.hide()
         resource_manager.play_sound("upgrade")
         if getattr(self.upgrade_menu, "mode", "level") == "chest":
-            self.pending_chests = max(0, self.pending_chests - 1)
-            self._open_next_chest()
+            self.chest_cards_left = max(0, self.chest_cards_left - 1)
+            if self.chest_cards_left > 0:
+                # 这个宝箱还有卡，重新洗一次三选一继续开
+                self.upgrade_menu.show_chest(self.player, self,
+                                             cards_left=self.chest_cards_left)
+            else:
+                self._open_next_chest()
             return
         self.pending_levelups = max(0, self.pending_levelups - 1)
         if self.pending_levelups > 0:
             self.upgrade_menu.show(self.player, self)
 
     def _open_next_chest(self):
-        if self.pending_chests > 0 and not self.upgrade_menu.is_active:
-            self.upgrade_menu.show_chest(self.player, self)
+        if self.upgrade_menu.is_active or not self.chest_queue:
+            return
+        self.chest_cards_left = self.chest_queue.pop(0)
+        self.upgrade_menu.show_chest(self.player, self, cards_left=self.chest_cards_left)
 
     def _apply_meta_upgrades(self):
         """把档案里的永久强化叠到英雄基础属性上。"""
@@ -442,8 +450,9 @@ class Game:
         self.run_stats["reactions"] = self.run_stats.get("reactions", 0) + 1
         self.run_stats["reaction_damage"] = self.run_stats.get("reaction_damage", 0) + int(damage)
 
-    def _on_chest_collected(self):
-        self.pending_chests += 1
+    def _on_chest_collected(self, cards=1):
+        """捡到宝箱：把「能开几张」塞进队列。"""
+        self.chest_queue.append(max(1, int(cards)))
 
     def _apply_upgrade(self, upgrade_level):
         if isinstance(upgrade_level, EvolutionOption):
@@ -548,7 +557,7 @@ class Game:
                 fx.level_up(self.player)
             if self.pending_levelups > 0 and not self.upgrade_menu.is_active:
                 self.upgrade_menu.show(self.player, self)
-            elif self.pending_chests > 0 and not self.upgrade_menu.is_active:
+            elif self.chest_queue and not self.upgrade_menu.is_active:
                 self._open_next_chest()
 
     def _update_camera(self):
@@ -581,11 +590,13 @@ class Game:
 
     def _collect_dead_enemies(self):
         """统一处理击杀：计数 + 掉落 + 音效。**唯一入口**。"""
-        for enemy_type, x, y, elite in self.enemy_manager.pop_dead():
+        for event in self.enemy_manager.pop_dead():
+            enemy_type, x, y, elite, boss = event
             self.kill_num += 1
             fx.killed_at(x, y, elite)
             if self.item_manager:
-                self.item_manager.spawn_item(x, y, enemy_type, self.player)
+                self.item_manager.spawn_item(x, y, enemy_type, self.player,
+                                             elite=elite, boss=boss)
 
     # ---------------- 渲染 ----------------
 

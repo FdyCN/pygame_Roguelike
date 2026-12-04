@@ -31,11 +31,15 @@ class EvolutionOption:
         if mult != 1.0:
             self._damage_mult = mult
         self.icon = None
-        path = f"images/ui/icons/{weapon.type}_evo.png"
-        try:
-            self.icon = pygame.transform.scale(resource_manager.load_image(path), (48, 48))
-        except Exception:
-            self.icon = getattr(weapon, "icon", None)
+        # 和 Weapon.evolve 用同一套推导（frost_nova 的图标文件叫 nova.png）
+        import os
+        stem = os.path.basename(getattr(weapon, "icon_path", "") or "").rsplit(".", 1)[0]
+        if stem:
+            path = f"images/ui/icons/{stem}_evo.png"
+            try:
+                self.icon = pygame.transform.scale(resource_manager.load_image(path), (48, 48))
+            except Exception:
+                self.icon = getattr(weapon, "icon", None)
 
 
 def available_evolutions(player):

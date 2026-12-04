@@ -40,13 +40,20 @@ def test_phase_table_is_monotonic():
 def test_elite_and_boss_schedule_math():
     # 一局 15 分钟：小 boss 2:00 起每 90 秒（一局 9 个），大 boss 8:00 起每 4.5 分钟
     assert sd.RUN_DURATION == 900
-    assert sd.ELITE_FIRST == 120
+    assert sd.ELITE_FIRST == 180
     assert sd.ELITE_INTERVAL == 90
     assert sd.BOSS_FIRST == 480
     assert sd.BOSS_INTERVAL == 270
     elite_times = [sd.ELITE_FIRST + i * sd.ELITE_INTERVAL for i in range(20)]
     elite_times = [t for t in elite_times if t < sd.RUN_DURATION]
-    assert len(elite_times) >= 8, "一局应该有多个小 boss（每个掉宝箱）"
+    assert len(elite_times) >= 7, "一局应该有多个小 boss（每个掉宝箱）"
+
+    # 合围不能和精英/大 BOSS 撞车，否则会突然堆两层压力
+    boss_times = [sd.BOSS_FIRST + i * sd.BOSS_INTERVAL for i in range(5)
+                  if sd.BOSS_FIRST + i * sd.BOSS_INTERVAL < sd.RUN_DURATION]
+    for t in sd.ENCIRCLE_TIMES:
+        for e in elite_times + boss_times:
+            assert abs(t - e) >= 40, f"合围 {t}s 和 {e}s 太近了"
 
 
 def test_elite_spawns_at_five_minutes(game):

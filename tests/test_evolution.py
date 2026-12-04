@@ -97,9 +97,48 @@ def test_elite_drops_chest(game):
     assert after > before, "精英必须掉宝箱"
 
 
-def test_chest_pickup_raises_pending(game):
+def test_chest_pickup_queues_cards(game):
     player = game.player
-    game.item_manager.items.append(Item(player.world_x, player.world_y, "chest"))
+    game.chest_queue.clear()
+    game.item_manager.items.append(Item(player.world_x, player.world_y, "chest", value=3))
     for _ in range(30):
         game.item_manager.update(1 / 60, player)
-    assert game.pending_chests >= 1
+    assert game.chest_queue == [3], "宝箱要带着「能开几张」进队列"
+
+
+def test_every_evolution_icon_exists(game):
+    """进化卡片的图标路径要和 Weapon.evolve 用同一套推导，否则会缺图。"""
+    from modules.weapons.evolution import EvolutionOption
+
+    player = game.player
+    for wtype, cfg in WEAPONS_CONFIG.items():
+        player.weapons.clear()
+        player.weapon_manager.weapon_levels.clear()
+        player.add_weapon(wtype)
+        weapon = player.weapons[0]
+        option = EvolutionOption(weapon, cfg["evolution"])
+        assert option.icon is not None, f"{wtype} 的进化卡片没有图标"
+
+
+def test_chest_cards_roll():
+    from modules.items.item_manager import ItemManager
+
+    mgr = ItemManager()
+    for _ in range(200):
+        assert mgr.roll_chest_cards(boss=False) in (1, 3)
+        assert mgr.roll_chest_cards(boss=True) in (1, 3, 5)
+
+
+def test_chest_gives_multiple_picks(game):
+    """一个 3 张卡的宝箱要能连开三次。"""
+    game.chest_queue.clear()
+    game._on_chest_collected(3)
+    assert game.chest_queue == [3]
+    game._open_next_chest()
+    assert game.upgrade_menu.is_active and game.upgrade_menu.cards_left == 3
+    for expected in (2, 1):
+        game.choose_upgrade(game.upgrade_menu.options[0])
+        assert game.upgrade_menu.cards_left == expected
+    game.choose_upgrade(game.upgrade_menu.options[0])
+    assert not game.upgrade_menu.is_active
+    assert game.chest_queue == []

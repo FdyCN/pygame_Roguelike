@@ -18,7 +18,20 @@ class ItemManager:
         self.base_magnet_drop_rate = 0.006
         self.on_chest = None          # 由 Game 注入：捡到宝箱时回调
 
-    def spawn_item(self, x, y, enemy_type=None, player=None, elite=False):
+    def roll_chest_cards(self, boss=False):
+        """宝箱保底 1 张，有概率爆多张。BOSS 箱子爆得更多。"""
+        roll = random.random()
+        if boss:
+            if roll < 0.15:
+                return 5
+            if roll < 0.50:
+                return 3
+            return 1
+        if roll < 0.20:
+            return 3
+        return 1
+
+    def spawn_item(self, x, y, enemy_type=None, player=None, elite=False, boss=False):
         if enemy_type in ELITE_TYPES:
             elite = True
 
@@ -43,7 +56,9 @@ class ItemManager:
             self.items.append(Item(x, y, "exp", value=exp_value))
 
         if elite:
-            self.items.append(Item(x + 6, y - 6, "chest"))
+            # 精英也掉宝箱（玩家反馈：小 boss 应该都给）
+            self.items.append(Item(x + 6, y - 6, "chest",
+                                   value=self.roll_chest_cards(boss=boss)))
             for _ in range(3):
                 self.items.append(Item(x + random.randint(-14, 14),
                                        y + random.randint(-14, 14), "coin"))
@@ -75,7 +90,7 @@ class ItemManager:
                 if item.item_type == "magnet":
                     self.vacuum(player, 0.9)
                 elif item.item_type == "chest" and self.on_chest:
-                    self.on_chest()
+                    self.on_chest(int(item.value or 1))
                 self.items.remove(item)
 
     def render(self, screen, camera_x, camera_y, screen_center_x, screen_center_y):
