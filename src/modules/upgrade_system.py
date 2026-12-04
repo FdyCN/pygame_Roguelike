@@ -212,8 +212,11 @@ class UpgradeManager:
                         candidate_pool.append(
                             (W_EXISTING_PASSIVE, passive_upgrade.levels[current_level]))
         else:
-            # 添加所有武器选项
+            # 添加所有武器选项（没解锁的武器不进池子）
+            allowed = getattr(player, "available_weapons", None)
             for weapon_type, weapon_upgrade in self.weapon_upgrades.items():
+                if allowed is not None and weapon_type not in allowed:
+                    continue
                 # 检查玩家是否已有该武器
                 player_weapon = next((w for w in player.weapons if w.type == weapon_type), None)
                 if player_weapon:

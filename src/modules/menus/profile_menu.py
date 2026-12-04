@@ -17,6 +17,7 @@ class ProfileMenu:
         self.is_active = False
         self.index = 0
         self.hover = -1
+        self.tab = 0          # 0 = 永久强化, 1 = 解锁
         self._layout()
 
     def _layout(self):
@@ -35,6 +36,7 @@ class ProfileMenu:
     def show(self):
         self.is_active = True
         self.index = 0
+        self.tab = 0
         self._layout()
 
     def hide(self):
@@ -49,11 +51,17 @@ class ProfileMenu:
             if event.key == pygame.K_ESCAPE:
                 self.hide()
                 return "back"
+            if event.key in (pygame.K_TAB, pygame.K_q, pygame.K_e, pygame.K_LEFT, pygame.K_RIGHT):
+                self.tab = 1 - self.tab
+                self.index = 0
+                resource_manager.play_sound("menu_move")
+                return None
+            count = self._row_count()
             if event.key in (pygame.K_UP, pygame.K_w):
-                self.index = (self.index - 1) % len(META_UPGRADES)
+                self.index = (self.index - 1) % count
                 resource_manager.play_sound("menu_move")
             elif event.key in (pygame.K_DOWN, pygame.K_s):
-                self.index = (self.index + 1) % len(META_UPGRADES)
+                self.index = (self.index + 1) % count
                 resource_manager.play_sound("menu_move")
             elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                 self._buy(self.index)
@@ -70,14 +78,39 @@ class ProfileMenu:
                     break
         return None
 
+    def _row_count(self):
+        return len(META_UPGRADES) if self.tab == 0 else len(self._unlock_rows())
+
+    def _unlock_rows(self):
+        """解锁页：英雄在前，武器在后。"""
+        from ..unlocks import HERO_UNLOCKS, WEAPON_UNLOCKS
+        rows = []
+        for hero_id, cost in HERO_UNLOCKS.items():
+            if cost <= 0:
+                continue
+            rows.append(("hero", hero_id, cost))
+        for weapon_type, cost in WEAPON_UNLOCKS.items():
+            if cost <= 0:
+                continue
+            rows.append(("weapon", weapon_type, cost))
+        return rows
+
     def _buy(self, index):
-        key = META_UPGRADES[index]["key"]
-        ok, reason = can_buy(self.profile, key)
-        if not ok:
-            resource_manager.play_sound("menu_move")
-            return
-        from ..meta import buy
-        bought, _ = buy(self.profile, key)
+        if self.tab == 0:
+            key = META_UPGRADES[index]["key"]
+            ok, _ = can_buy(self.profile, key)
+            if not ok:
+                resource_manager.play_sound("menu_move")
+                return
+            from ..meta import buy
+            bought, _ = buy(self.profile, key)
+        else:
+            rows = self._unlock_rows()
+            if index >= len(rows):
+                return
+            kind, key, _cost = rows[index]
+            from ..unlocks import buy_hero, buy_weapon
+            bought, _ = (buy_hero if kind == "hero" else buy_weapon)(self.profile, key)
         if bought:
             resource_manager.play_sound("upgrade")
 
@@ -97,16 +130,24 @@ class ProfileMenu:
         coin = render_text(f"金币 {self.profile.coins}", PALETTE["gold"], 24, shadow=False)
         self.screen.blit(coin, coin.get_rect(right=self.rect.right - 28, top=self.rect.y + 28))
 
+        for i, name in enumerate(("强化", "解锁")):
+            color = PALETTE["gold"] if i == self.tab else PALETTE["text_dim"]
+            tab = render_text(("▸ " if i == self.tab else "  ") + name, color, 24, shadow=False)
+            self.screen.blit(tab, (self.rect.x + 200 + i * 110, self.rect.y + 28))
+
         stats = self.profile.data["stats"]
         info = (f"局数 {stats['runs']}    通关 {stats['wins']}    "
                 f"最远 {stats['best_time'] // 60:02d}:{stats['best_time'] % 60:02d}")
         line = render_text(info, PALETTE["text_dim"], 24, shadow=False)
         self.screen.blit(line, (self.rect.x + 28, self.rect.y + 60))
 
-        self._render_upgrades()
+        if self.tab == 0:
+            self._render_upgrades()
+        else:
+            self._render_unlocks()
         self._render_achievements()
 
-        hint = render_text("↑↓ 选择 · Enter 购买 · ESC 返回　（永久强化用跨局金币，下一局开局生效）",
+        hint = render_text("↑↓ 选择 · Enter 购买 · Tab 切换页签 · ESC 返回",
                            PALETTE["text_dim"], 24, shadow=False)
         self.screen.blit(hint, hint.get_rect(centerx=self.rect.centerx,
                                              bottom=self.rect.bottom - 16))
@@ -141,6 +182,46 @@ class ProfileMenu:
                 color = PALETTE["gold"] if affordable else (150, 120, 120)
                 tag = render_text(f"{cost} 金币", color, 24, shadow=False)
             self.screen.blit(tag, tag.get_rect(right=rect.right - 12, centery=rect.centery))
+
+    def _render_unlocks(self):
+        from ..hero_config import get_hero_config
+        from ..weapons.weapons_data import get_weapon_config
+        from ..unlocks import hero_cost, weapon_cost
+
+        head = render_text("解锁英雄与武器", PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (self.rect.x + 28, self.rect.y + 92))
+
+        rows = self._unlock_rows()
+        for i, (kind, key, _cost) in enumerate(rows):
+            rect = pygame.Rect(self.rect.x + 28, self.rect.y + 124 + i * 46, 430, 42)
+            if rect.bottom > self.rect.bottom - 60:
+                break
+            if kind == "hero":
+                cfg = get_hero_config(key) or {}
+                name = cfg.get("name", key)
+            else:
+                cfg = get_weapon_config(key) or {}
+                name = cfg.get("name", key)
+            unlocked = hero_cost(self.profile, key)[0] if kind == "hero" \
+                else weapon_cost(self.profile, key)[0]
+            cost = _cost
+
+            active = i == self.index or i == self.hover
+            border = PALETTE["gold"] if active else PALETTE["line"]
+            draw_panel(self.screen, rect, PALETTE["line"] if active else PALETTE["panel_light"],
+                       border, 2)
+
+            tag = "英雄" if kind == "hero" else "武器"
+            label = render_text(f"{tag} · {name}", PALETTE["text"] if not unlocked else PALETTE["gold"],
+                                24, shadow=False)
+            self.screen.blit(label, (rect.x + 12, rect.centery - 12))
+
+            if unlocked:
+                right = render_text("已解锁", PALETTE["gold"], 24, shadow=False)
+            else:
+                color = PALETTE["gold"] if self.profile.coins >= cost else (150, 120, 120)
+                right = render_text(f"{cost} 金币", color, 24, shadow=False)
+            self.screen.blit(right, right.get_rect(right=rect.right - 12, centery=rect.centery))
 
     def _render_achievements(self):
         head = render_text("成就", PALETTE["text_dim"], 24, shadow=False)

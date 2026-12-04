@@ -12,7 +12,7 @@ class MapHeroSelectMenu:
     地图来自 maps_config，英雄来自 hero_config，缩略图/立绘都从真实素材取。
     """
 
-    def __init__(self, screen, on_start_game=None, on_back=None):
+    def __init__(self, screen, on_start_game=None, on_back=None, profile=None):
         self.screen = screen
         self.on_start_game = on_start_game
         self.on_back = on_back
@@ -25,6 +25,7 @@ class MapHeroSelectMenu:
 
         # 点击 = 锁定该项；锁定后鼠标划过不会改动选择，再点一次解锁
         self.pinned = {"map": False, "hero": False}
+        self.profile = profile
         self.map_rects = []
         self.hero_rects = []
         self.hover_start = False
@@ -156,6 +157,12 @@ class MapHeroSelectMenu:
             self.selected_map = item_id
             self.pinned["map"] = True
         else:
+            if not self._hero_unlocked(item_id):
+                from ..unlocks import buy_hero
+                ok, _ = buy_hero(self.profile, item_id) if self.profile else (False, "")
+                resource_manager.play_sound("upgrade" if ok else "menu_move")
+                if not ok:
+                    return
             if self.pinned["hero"] and self.selected_hero == item_id:
                 self.pinned["hero"] = False
                 resource_manager.play_sound("menu_select")
@@ -163,6 +170,11 @@ class MapHeroSelectMenu:
             self.selected_hero = item_id
             self.pinned["hero"] = True
         resource_manager.play_sound("menu_select")
+
+    def _hero_unlocked(self, hero_id):
+        if self.profile is None:
+            return True
+        return hero_id in self.profile.data["unlocked_heroes"]
 
     # ---------------- 渲染 ----------------
 
@@ -219,6 +231,17 @@ class MapHeroSelectMenu:
                        PALETTE["panel_light"] if selected else PALETTE["panel"],
                        hero["accent"] if selected else PALETTE["line"], 3 if selected else 2)
             self.screen.blit(self._hero_portrait(hero, (hw, hh)), rect)
+            if not self._hero_unlocked(hero["id"]):
+                veil = pygame.Surface((hw, hh), pygame.SRCALPHA)
+                veil.fill((8, 10, 16, 190))
+                self.screen.blit(veil, rect)
+                from ..unlocks import hero_cost
+                _, cost = hero_cost(self.profile, hero["id"])
+                lock = render_text("未解锁", PALETTE["text_dim"], 24)
+                self.screen.blit(lock, lock.get_rect(center=(rect.centerx, rect.centery - 14)))
+                price = render_text(f"{cost} 金币",
+                                    PALETTE["gold"] if self.profile.coins >= cost else (150, 120, 120), 24)
+                self.screen.blit(price, price.get_rect(center=(rect.centerx, rect.centery + 16)))
             if selected and self.pinned["hero"]:
                 self._draw_pin(rect)
             name = render_text(hero["name"], PALETTE["text"] if selected else PALETTE["text_dim"], 24)

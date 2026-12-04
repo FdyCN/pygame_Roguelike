@@ -74,6 +74,7 @@ class Game:
             screen,
             on_start_game=self._start_game_with_selection,
             on_back=self._back_to_main_menu,
+            profile=self.profile,
         )
 
         self.game_time = 0.0
@@ -118,6 +119,8 @@ class Game:
         self.player = Player(map_width // 2, map_height // 2, hero_id)
         self.player.sync_rect()
         self.player.game = self
+        from .unlocks import available_weapons
+        self.player.available_weapons = available_weapons(self.profile)
         self._apply_meta_upgrades()
         self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0}
         self._run_settled = False

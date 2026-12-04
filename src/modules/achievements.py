@@ -53,6 +53,9 @@ def settle(profile, summary):
             continue
         profile.grant_achievement(ach["id"])
         profile.add_coins(ach["reward"])
+        # 部分成就会额外解锁英雄 / 武器
+        from .unlocks import grant_from_achievement
+        grant_from_achievement(profile, ach["id"])
         newly.append(ach)
 
     if newly:
