@@ -16,6 +16,7 @@ from ..resource_manager import resource_manager
 from ..utils import PALETTE, FontManager
 
 MAX_NUMBERS = 90
+MAX_POPS = 10          # 效果文字（灼烧/爆燃/冰冻…）同时最多这么多条
 MAX_LABELS_PER_FRAME = 4   # 反应名一帧最多显示四条（原来 2 条，基本看不到）
 MAX_PARTICLES = 260
 
@@ -25,9 +26,9 @@ NUMBER_LIFE = 0.55
 
 
 class DamageNumber:
-    __slots__ = ("x", "y", "vx", "text", "color", "size", "life", "age", "crit")
+    __slots__ = ("x", "y", "vx", "text", "color", "size", "life", "age", "crit", "pop")
 
-    def __init__(self, x, y, text, color, size, crit=False):
+    def __init__(self, x, y, text, color, size, crit=False, pop=False):
         self.x = float(x)
         self.y = float(y)
         self.vx = random.uniform(-14, 14)
@@ -37,6 +38,8 @@ class DamageNumber:
         self.life = NUMBER_LIFE
         self.age = 0.0
         self.crit = crit
+        self.pop = pop
+        self.life = NUMBER_LIFE * (1.6 if pop else 1.0)
 
 
 class Particle:
@@ -63,12 +66,14 @@ class EffectManager:
         self.hitstop_cooldown = 0.0         # 剩余冻结时间（秒）
         self.hitstop_cooldown = 0.0  # 冷却：两次顿帧至少隔这么久
         self.flash = 0.0
-        self.banner = None           # 全屏闪光强度 0..1
+        self.banner = None
+        self._pop_cooldown = {}           # 全屏闪光强度 0..1
         self.flash_color = (220, 60, 60)
         self.enabled = True
         self._text_cache = {}
         self._max_offset = 7.0     # view 像素
         self._labels_this_frame = 0
+        self._pop_cooldown = {}   # 文字 -> 剩余冷却，避免同一句话刷屏
         self.banner = None        # (text, color, life, max_life)
 
     def reset(self):
@@ -82,6 +87,25 @@ class EffectManager:
         self.banner = None
 
     # ---------------- 触发接口 ----------------
+
+    def add_pop(self, text, x, y, color=(255, 220, 140), size=20, cooldown=0.9):
+        """效果文字：比伤害数字更大、更亮、上浮更少，一眼能读出「发生了什么」。
+
+        关键不是"多"，而是"准"：同一句话有全局冷却，
+        不然一群怪同时被冻就是五个「减速」叠在一起，比不显示还糊。
+        """
+        if not self.enabled:
+            return
+        if self._pop_cooldown.get(text, 0.0) > 0:
+            return
+        self._pop_cooldown[text] = cooldown
+
+        pops = [n for n in self.numbers if getattr(n, "pop", False)]
+        if len(pops) >= MAX_POPS:
+            self.numbers.remove(pops[0])
+        x += random.uniform(-6, 6)
+        y -= random.uniform(0, 10)
+        self.numbers.append(DamageNumber(x, y, text, color, size, crit=True, pop=True))
 
     def add_number(self, x, y, text, color, size=12, crit=False, label=False):
         if not self.enabled:
@@ -188,6 +212,7 @@ class EffectManager:
 
     def update(self, dt):
         self._labels_this_frame = 0
+        self._pop_cooldown = {}   # 文字 -> 剩余冷却，避免同一句话刷屏
         self.hitstop_cooldown = max(0.0, self.hitstop_cooldown - dt)
 
         # 数字
@@ -280,7 +305,10 @@ class EffectManager:
 
         for n in self.numbers:
             t = n.age / n.life
-            rise = NUMBER_RISE * (1 - (1 - t) ** 2)
+            if getattr(n, "pop", False):
+                rise = NUMBER_RISE * 0.45 * (1 - (1 - t) ** 2)
+            else:
+                rise = NUMBER_RISE * (1 - (1 - t) ** 2)
             surf = self._text_surface(n.text, n.color, n.size)
             if t > 0.55:
                 fade = 1 - (t - 0.55) / 0.45

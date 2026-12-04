@@ -133,7 +133,6 @@ class Game:
         self.item_manager.on_chest = self._on_chest_collected
         elements.bind(self.enemy_manager)
         elements.REACTION_HOOK = self._on_reaction
-        elements.bind_profile(self.profile)
 
         self._set_map_boundaries()
 

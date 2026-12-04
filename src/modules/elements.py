@@ -124,7 +124,6 @@ def _trigger(enemy, reaction, base_damage, pair=None):
             REACTION_HOOK(reaction, damage)
         except Exception:
             pass
-    _announce_first_time(reaction, pair)
     cx, cy = enemy.rect.centerx, enemy.rect.centery
 
     # 反应本体打在主目标上
@@ -158,42 +157,14 @@ def _trigger(enemy, reaction, base_damage, pair=None):
 
     # 表现：粒子 + 反应名 + 一点震屏
     fx.spawn_particles(cx, cy, color, 22, 170, (2, 3), (0.25, 0.55))
-    # 反应名要做大：这是玩家唯一能"看见"元素系统的入口
-    fx.add_number(cx, enemy.rect.top - 34, name, color, 26, crit=True, label=True)
+    # 反应名走「效果文字」通道：比伤害数字大一圈，节奏也慢一点
+    fx.add_pop(name, cx, enemy.rect.top - 26, color, 24, cooldown=0.25)
     fx.add_trauma(reaction.get("shake", 0.18))
     fx.add_hitstop(0.05)
     if name == "超载":
         fx.add_flash(0.18, color)
 
     _spawn_burst(enemy, radius)
-
-
-_profile = None
-
-
-def bind_profile(profile):
-    """挂上档案，用来做「首次发现某个反应」的一次性教学播报。"""
-    global _profile
-    _profile = profile
-
-
-def _announce_first_time(reaction, pair=None):
-    """第一次触发某个反应时，屏幕中央播报一次，把机制直接教给玩家。"""
-    if _profile is None:
-        return
-    seen = _profile.data.setdefault("seen_reactions", [])
-    if reaction["name"] in seen:
-        return
-    seen.append(reaction["name"])
-    try:
-        _profile.save()
-    except Exception:
-        pass
-    labels = " + ".join(ELEMENT_NAMES.get(k, k) for k in (pair or ()))
-    text = f"发现反应：{reaction['name']}"
-    if labels:
-        text += f"（{labels}）"
-    fx.add_banner(text, reaction["color"], 2.6)
 
 
 _BURST_BY_ELEMENT = {

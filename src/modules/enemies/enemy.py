@@ -111,6 +111,7 @@ class Enemy(pygame.sprite.Sprite):
 
         self._alive = True
         self.anchor = None            # 设了就往固定点走（合围圈收缩用）
+        self.status_pop_timer = 0.0   # 状态文字的节流
         self.blocking = self.config.get("blocking", False)
         self.damage_taken_mult = self.config.get("damage_taken_mult", 1.0)
         self.spawn_anim_left = 0.0
@@ -146,12 +147,20 @@ class Enemy(pygame.sprite.Sprite):
 
     # ---------------- 状态效果 ----------------
 
+    def _pop_status(self, text, color):
+        """状态文字：同一个敌人 1.2 秒内只跳一次，不然满屏都是字。"""
+        if self.status_pop_timer > 0:
+            return
+        self.status_pop_timer = 1.2
+        fx.add_pop(text, self.rect.centerx, self.rect.top - 4, color, 18)
+
     def apply_burn_effect(self, damage_per_second, duration):
         eff = self.status_effects.get("burn")
         if eff:
             eff["duration"] = max(eff["duration"], duration)
             eff["damage_per_sec"] = max(eff["damage_per_sec"], damage_per_second)
         else:
+            self._pop_status("灼烧", (255, 150, 70))
             self.status_effects["burn"] = {
                 "duration": duration,
                 "damage_per_sec": damage_per_second,
@@ -165,6 +174,7 @@ class Enemy(pygame.sprite.Sprite):
             eff["duration"] = max(eff["duration"], duration)
             eff["damage_per_sec"] = max(eff["damage_per_sec"], damage_per_second)
         else:
+            self._pop_status("中毒", (150, 220, 100))
             self.status_effects["poison"] = {
                 "duration": duration,
                 "damage_per_sec": damage_per_second,
@@ -180,6 +190,11 @@ class Enemy(pygame.sprite.Sprite):
                 eff["slow_percent"] = slow_percent
                 self.speed = self.base_speed * (1 - slow_percent)
         else:
+            # 减速幅度够大就叫「冻结」，读起来更爽
+            if float(slow_percent) >= 0.7:
+                self._pop_status("冻结", (200, 235, 255))
+            else:
+                self._pop_status("减速", (140, 200, 235))
             self.status_effects["slow"] = {
                 "duration": duration,
                 "slow_percent": slow_percent,
@@ -188,6 +203,9 @@ class Enemy(pygame.sprite.Sprite):
             self.speed = self.base_speed * (1 - slow_percent)
 
     def update_status_effects(self, dt):
+        if self.status_pop_timer > 0:
+            self.status_pop_timer = max(0.0, self.status_pop_timer - dt)
+
         if self.flash > 0:
             self.flash = max(0.0, self.flash - dt)
 
