@@ -245,13 +245,21 @@ class Game:
                         p.apply_passive_upgrade(passive_type, lvl, effects)
                 p._update_stats()
 
-            for weapon_type, level in player_data.get("weapons", []):
-                weapon = p.add_weapon(weapon_type)
-                if weapon:
-                    weapon.level = level
+            # 读档：先清空初始武器，再按存档重建
+            # （原来直接 add_weapon 会撞上「已有该武器就返回 None」，
+            #   结果起始武器的等级永远恢复不了）
+            saved_weapons = player_data.get("weapons", [])
+            if saved_weapons:
+                p.weapon_manager.weapons.clear()
+                p.weapon_manager.weapon_levels.clear()
+                for weapon_type, level in saved_weapons:
+                    p.add_weapon(weapon_type)
                     upgrade = self.upgrade_manager.weapon_upgrades.get(weapon_type)
-                    if upgrade and level <= len(upgrade.levels):
-                        weapon.apply_effects(upgrade.levels[level - 1].effects)
+                    if not upgrade:
+                        continue
+                    lvl = max(1, min(int(level), upgrade.max_level))
+                    effects = upgrade.levels[lvl - 1].effects
+                    p.apply_weapon_upgrade(weapon_type, lvl, effects)
 
             game_data = save_data.get("game_data", {})
             self.game_time = game_data.get("game_time", 0.0)
