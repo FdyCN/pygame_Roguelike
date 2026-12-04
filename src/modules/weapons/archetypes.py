@@ -195,6 +195,10 @@ class OrbitArchetype:
                                   by - rotated.get_height() // 2))
 
 
+# 光束起笔的留白：从玩家中心往外让出这么远，玩家才看得见自己
+BEAM_GAP = 26
+
+
 class BeamArchetype:
     """瞬发直线伤害。"""
     name = "beam"
@@ -345,14 +349,24 @@ class BeamArchetype:
             r = int(sw["radius"])
             color = sw["color"]
             for base in (sw["angle"], sw["angle"] + math.pi):
+                # 两段都从玩家外侧起笔，中间留空——玩家不能被自己的特效糊住
+                ox = sx + math.cos(base) * BEAM_GAP
+                oy = sy + math.sin(base) * BEAM_GAP
                 ex = sx + math.cos(base) * r
                 ey = sy + math.sin(base) * r
                 pygame.draw.line(screen, tuple(int(c * 0.5) for c in color),
-                                 (sx, sy), (ex, ey), max(2, int(22 * a)))
-                pygame.draw.line(screen, color, (sx, sy), (ex, ey), max(2, int(13 * a)))
-                pygame.draw.line(screen, (255, 255, 255), (sx, sy), (ex, ey), max(1, int(5 * a)))
+                                 (ox, oy), (ex, ey), max(2, int(22 * a)))
+                pygame.draw.line(screen, color, (ox, oy), (ex, ey), max(2, int(13 * a)))
+                pygame.draw.line(screen, (255, 255, 255), (ox, oy), (ex, ey), max(1, int(5 * a)))
+                # 起笔处点一个小光点，看起来像"从身上射出去"
+                pygame.draw.circle(screen, color, (int(ox), int(oy)), max(2, int(6 * a)))
         for (x1, y1, x2, y2, life, color) in self.beams:
             a = max(0.0, min(1.0, life / 0.12))
+            # 起点往外推 BEAM_GAP，露出玩家
+            vx, vy = x2 - x1, y2 - y1
+            vlen = math.hypot(vx, vy) or 1.0
+            x1 = x1 + vx / vlen * BEAM_GAP
+            y1 = y1 + vy / vlen * BEAM_GAP
             sx1 = int(x1 - camera_x + screen.get_width() // 2)
             sy1 = int(y1 - camera_y + screen.get_height() // 2)
             sx2 = int(x2 - camera_x + screen.get_width() // 2)
