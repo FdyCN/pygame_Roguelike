@@ -103,15 +103,16 @@ class UI:
             return
         slot = self.icon_size
         gap = self.icon_gap
+        cols = getattr(player.weapon_manager, "max_weapons", 6)
         base_y = h - self.margin - slot * 2 - gap
-        total = 3 * slot + 2 * gap
+        total = cols * slot + (cols - 1) * gap
         x0 = w - self.margin - total
 
         for row, (sources, y) in enumerate((
             ([("weapon", wp.type) for wp in player.weapons], base_y),
             ([("passive", p) for p in player.passives.keys()], base_y + slot + gap),
         )):
-            for i in range(3):
+            for i in range(cols):
                 rect = pygame.Rect(x0 + i * (slot + gap), y, slot, slot)
                 draw_panel(self.screen, rect, (10, 12, 18), PALETTE["line"], 1)
                 if i >= len(sources):

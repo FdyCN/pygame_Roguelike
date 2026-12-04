@@ -18,10 +18,12 @@ DIFFICULTY_MULTIPLIERS = {
 
 # 每 45 秒算一级。血量成长原来是 0.12/级，实测 360 秒才涨到 1.95 倍，
 # 而玩家击杀速度从 1.4/秒涨到 4.4/秒 —— 怪全是一刀秒，屏幕自然留不住人。
-MAX_DIFFICULTY_LEVEL = 14   # 约 10 分钟之后不再继续加强
+# 一局 15 分钟，等级从 1 到 21。之前封顶 14（血量 ×4.9），
+# 但那时候玩家只有 3 个武器槽，6 槽之后战力翻倍，封顶必须同步抬高。
+MAX_DIFFICULTY_LEVEL = 21
 
 LEVEL_SCALING = {
-    "health_per_level": 0.30,
+    "health_per_level": 0.34,
     "damage_per_level": 0.10,
     "speed_per_level": 0.015,
 }

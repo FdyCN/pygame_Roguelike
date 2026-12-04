@@ -9,7 +9,7 @@ from ..weapons.weapon_utils import create_weapon, get_available_weapon_types
 class WeaponManager(Component):
     """武器管理组件，处理实体的武器系统"""
     
-    def __init__(self, owner, max_weapons=3):
+    def __init__(self, owner, max_weapons=6):
         """
         初始化武器管理组件
         

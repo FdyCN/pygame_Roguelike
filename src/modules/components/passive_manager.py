@@ -8,7 +8,7 @@ from .base_component import Component
 class PassiveManager(Component):
     """被动技能管理组件，处理实体的被动技能系统"""
     
-    def __init__(self, owner, max_passives=3):
+    def __init__(self, owner, max_passives=6):
         """
         初始化被动技能管理组件
         

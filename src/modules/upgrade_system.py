@@ -180,8 +180,10 @@ class UpgradeManager:
                     all_passives_maxed = False
         
         # 检查是否武器槽和被动槽已满且都已满级
-        weapons_full = len(player.weapons) >= 3
-        passives_full = len(player.passives) >= 3
+        max_weapons = getattr(player.weapon_manager, "max_weapons", 6)
+        max_passives = getattr(player.passive_manager, "max_passives", 6)
+        weapons_full = len(player.weapons) >= max_weapons
+        passives_full = len(player.passives) >= max_passives
         all_maxed = (weapons_full and all_weapons_maxed) and (passives_full and all_passives_maxed)
         
         # 创建一个金币奖励选项

@@ -183,72 +183,74 @@ class PauseMenu(Menu):
         self.list.render(self.screen)
 
     def _render_loadout(self, x, y):
+        """6 武器 + 6 被动的两列网格。"""
         if not self.player:
             return
         mgr = self.game.upgrade_manager if self.game else None
-        w = int(self.rect.width * 0.53) - 52
+        total_w = int(self.rect.width * 0.53) - 52
+        gap = 8
+        col_w = (total_w - gap) // 2
+        row_h = 36
+        row_gap = 5
+        max_slots = getattr(self.player.weapon_manager, "max_weapons", 6)
 
-        head = render_text("武器", PALETTE["text_dim"], 24, shadow=False)
-        self.screen.blit(head, (x, y))
-        y += 34
-
-        for i in range(3):
-            row = pygame.Rect(x, y, w, 40)
-            draw_panel(self.screen, row, PALETTE["panel_light"], PALETTE["line"], 1)
-            weapon = self.player.weapons[i] if i < len(self.player.weapons) else None
-            if weapon:
-                icon = self._icon(weapon.icon_path, 28) if weapon.icon_path else None
-                if icon:
-                    self.screen.blit(icon, icon.get_rect(center=(row.x + 24, row.centery)))
-                name = render_text(weapon.name, PALETTE["text"], 24, shadow=False)
-                self.screen.blit(name, (row.x + 48, row.centery - 14))
-
-                # 从右往左排：等级 → 元素标签，量好宽度再放，避免叠字
-                lv = render_text(f"Lv.{weapon.level}", PALETTE["gold"], 24, shadow=False)
-                lv_rect = lv.get_rect(right=row.right - 12, centery=row.centery)
-                self.screen.blit(lv, lv_rect)
-                if weapon.element:
-                    from .elements import element_color, element_name
-                    tag = render_text(element_name(weapon.element),
-                                      element_color(weapon.element), 24, shadow=False)
-                    self.screen.blit(tag, tag.get_rect(right=lv_rect.left - 12,
-                                                       centery=row.centery))
-            else:
-                empty = render_text("— 空 —", PALETTE["text_dim"], 24, shadow=False)
-                self.screen.blit(empty, empty.get_rect(center=row.center))
-            y += 46
-
-        y += 14
-        head = render_text("被动", PALETTE["text_dim"], 24, shadow=False)
-        self.screen.blit(head, (x, y))
-        y += 34
-
-        passives = list(self.player.passives.keys())
-        for i in range(3):
-            row = pygame.Rect(x, y, w, 40)
-            draw_panel(self.screen, row, PALETTE["panel_light"], PALETTE["line"], 1)
-            if i < len(passives):
-                key = passives[i]
-                upgrade = mgr.passive_upgrades.get(key) if mgr else None
-                level = self.player.passive_levels.get(key, 1)
-                icon = None
-                if upgrade and level <= len(upgrade.levels):
-                    icon = upgrade.levels[level - 1].icon
-                if icon:
-                    self.screen.blit(pygame.transform.scale(icon, (28, 28)),
-                                     (row.x + 10, row.centery - 14))
-                name = render_text(upgrade.name if upgrade else key, PALETTE["text"], 24,
-                                   shadow=False)
-                self.screen.blit(name, (row.x + 48, row.centery - 14))
-                lv = render_text(f"Lv.{level}", PALETTE["gold"], 24, shadow=False)
-                self.screen.blit(lv, lv.get_rect(right=row.right - 12, centery=row.centery))
-            else:
-                empty = render_text("— 空 —", PALETTE["text_dim"], 24, shadow=False)
-                self.screen.blit(empty, empty.get_rect(center=row.center))
-            y += 46
-
+        y = self._render_slot_grid(x, y, "武器", col_w, row_h, row_gap, gap, max_slots,
+                                   [(("weapon", w)) for w in self.player.weapons], mgr)
+        y += 10
+        y = self._render_slot_grid(x, y, "被动", col_w, row_h, row_gap, gap, max_slots,
+                                   [(("passive", k)) for k in self.player.passives.keys()], mgr)
         y += 8
-        self._render_elements(x, y, w)
+        self._render_elements(x, y, total_w)
+
+    def _render_slot_grid(self, x, y, title, col_w, row_h, row_gap, gap, max_slots, entries, mgr):
+        head = render_text(title, PALETTE["text_dim"], 24, shadow=False)
+        self.screen.blit(head, (x, y))
+        y += 28
+
+        per_col = (max_slots + 1) // 2
+        for i in range(max_slots):
+            col, row = divmod(i, per_col)
+            rect = pygame.Rect(x + col * (col_w + gap), y + row * (row_h + row_gap),
+                               col_w, row_h)
+            draw_panel(self.screen, rect, PALETTE["panel_light"], PALETTE["line"], 1)
+            if i >= len(entries):
+                continue
+            kind, obj = entries[i]
+            if kind == "weapon":
+                icon_path = getattr(obj, "icon_path", None)
+                name = obj.name
+                level = obj.level
+                evolved = getattr(obj, "evolved", False)
+                element = getattr(obj, "element", None)
+            else:
+                upgrade = mgr.passive_upgrades.get(obj) if mgr else None
+                level = self.player.passive_levels.get(obj, 1)
+                icon_path = None
+                if upgrade and level <= len(upgrade.levels):
+                    icon_path = None
+                name = upgrade.name if upgrade else obj
+                evolved = False
+                element = None
+
+            if kind == "weapon":
+                icon = self._icon(icon_path, 26) if icon_path else None
+                if icon:
+                    self.screen.blit(icon, icon.get_rect(center=(rect.x + 20, rect.centery)))
+            else:
+                upgrade = mgr.passive_upgrades.get(obj) if mgr else None
+                if upgrade and level <= len(upgrade.levels) and upgrade.levels[level - 1].icon:
+                    icon = pygame.transform.scale(upgrade.levels[level - 1].icon, (24, 24))
+                    self.screen.blit(icon, icon.get_rect(center=(rect.x + 20, rect.centery)))
+
+            name_color = PALETTE["gold"] if evolved else PALETTE["text"]
+            text_x = rect.x + 36
+            label = render_text(name, name_color, 24, shadow=False)
+            self.screen.blit(label, (text_x, rect.centery - 12))
+
+            lv = render_text(f"Lv.{level}", PALETTE["gold"], 24, shadow=False)
+            self.screen.blit(lv, lv.get_rect(right=rect.right - 8, centery=rect.centery))
+
+        return y + per_col * (row_h + row_gap)
 
     def _render_elements(self, x, y, width):
         """当前武器带哪些元素、两两之间能触发什么反应。"""
@@ -291,7 +293,7 @@ class PauseMenu(Menu):
             text = render_text(f"{element_name(a)} + {element_name(b)} → {reaction['name']}",
                                reaction["color"], 24, shadow=False)
             self.screen.blit(text, (x, y))
-            y += 28
+            y += 26
 
     def _render_run_info(self, x, y, width):
         """本局进度：金币、击杀、当前阶段、下一个精英/BOSS 还有多久。"""

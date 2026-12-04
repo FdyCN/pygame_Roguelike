@@ -78,6 +78,14 @@ class EnemyManager:
         if health is not None:
             enemy.health = health
             enemy.max_health = health
+        # 精英/BOSS 复用普通模型，用描边标明身份
+        is_elite = getattr(enemy, "elite", False)
+        is_boss = (scale or 1.0) >= 1.8
+        if is_boss:
+            enemy.toggle_outline(True, color=(255, 96, 96), thickness=2)
+        elif is_elite or (scale or 1.0) > 1.2:
+            enemy.toggle_outline(True, color=(255, 208, 96), thickness=2)
+
         self.enemies.append(enemy)
         return enemy
 

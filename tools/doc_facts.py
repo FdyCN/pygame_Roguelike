@@ -30,6 +30,8 @@ def collect():
     pygame.init()
     pygame.display.set_mode((64, 64))
 
+    from modules.components.passive_manager import PassiveManager
+    from modules.components.weapon_manager import WeaponManager
     from modules.weapons.weapons_data import WEAPONS_CONFIG
     from modules.enemies.enemy_config import ENEMY_CONFIGS
     from modules.enemies import spawn_director as sd
@@ -41,6 +43,8 @@ def collect():
     archetypes = {cfg["archetype"] for cfg in WEAPONS_CONFIG.values()}
     return {
         "heroes": len(HERO_CONFIGS),
+        "weapon_slots": WeaponManager(None).max_weapons,
+        "passive_slots": PassiveManager(None).max_passives,
         "weapons": len(WEAPONS_CONFIG),
         "weapon_max_level": max(cfg["max_level"] for cfg in WEAPONS_CONFIG.values()),
         "weapon_archetypes": len(archetypes),

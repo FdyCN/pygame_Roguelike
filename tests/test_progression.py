@@ -73,4 +73,5 @@ def test_passive_slot_limit(game):
         if key == "coins":
             continue
         player.apply_passive_upgrade(key, 1, upgrade.levels[0].effects)
-    assert len(player.passives) <= 3
+    assert len(player.passives) <= player.passive_manager.max_passives
+    assert player.passive_manager.max_passives == 6

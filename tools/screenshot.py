@@ -14,29 +14,36 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 import pygame  # noqa: E402
 
 def _pick_upgrade(game, options):
-    """测试机器人选升级：优先练已有武器，其次新武器和输出被动。"""
+    """测试机器人选升级：维持武器/被动的平衡，别全堆武器。"""
     from modules.upgrade_system import WeaponUpgradeLevel
 
-    owned = {w.type: w.level for w in game.player.weapons}
-    offense = {"attack_power", "crit_chance", "element_power", "speed"}
+    player = game.player
+    owned = {w.type: w.level for w in player.weapons}
+    offense = {"attack_power", "crit_chance", "element_power", "speed", "element_power"}
+    defense = {"max_health", "health_regen", "defense", "shield"}
+
+    n_weapons = len(player.weapons)
+    n_passives = len(player.passives)
+    # 先保证 3 把武器再补被动，否则前期没输出
+    wants_passive = n_weapons >= 3 and n_passives < n_weapons and n_passives < 6
 
     def score(opt):
-        name = type(opt).__name__
         if isinstance(opt, WeaponUpgradeLevel):
-            # 已有武器的下一级
             for t, lv in owned.items():
                 if opt.level == lv + 1:
                     return 100
-            if len(owned) < 3:
-                return 60
+            if n_weapons < 6:
+                return 70 if not wants_passive else 45
             return 30
-        # 被动
+
         effects = getattr(opt, "effects", {})
+        bonus = 25 if wants_passive else 0
         if any(k in offense for k in effects):
-            return 50
-        if "max_health" in effects or "health_regen" in effects:
-            return 40
-        return 20
+            return 55 + bonus
+        if any(k in defense for k in effects):
+            low_hp = player.health < player.max_health * 0.5
+            return (70 if low_hp else 45) + bonus
+        return 25 + bonus
 
     return max(options, key=score)
 

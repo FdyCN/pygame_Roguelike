@@ -143,7 +143,11 @@ def apply_mask_collision(sprite1, sprite2, offset=None):
 
 
 def extract_sprite_outline(surface, outline_color=(255, 0, 0), outline_thickness=1):
-    """取精灵的外轮廓（只在 F2 调试时用，性能不敏感）。"""
+    """取精灵的外轮廓：返回「描边 + 原图」。
+
+    精英和 BOSS 复用普通怪模型，靠这层描边区分身份，
+    所以它现在每帧都要用——走缓存，别每次重算 mask。
+    """
     mask = pygame.mask.from_surface(surface)
     dilated = pygame.mask.Mask(mask.get_size())
     for dx in range(-outline_thickness, outline_thickness + 1):
@@ -161,12 +165,25 @@ def extract_sprite_outline(surface, outline_color=(255, 0, 0), outline_thickness
     return out
 
 
+_outline_cache = {}
+
+
 def create_outlined_sprite(sprite, outline_color=(255, 0, 0), outline_thickness=1):
+    """带缓存的描边版本。key 用图像对象的 id，并额外存一份引用防止 id 被复用。"""
     if not hasattr(sprite, "image") or sprite.image is None:
         return None
-    return extract_sprite_outline(
-        sprite.image, outline_color=outline_color, outline_thickness=outline_thickness
+    image = sprite.image
+    key = (id(image), tuple(outline_color), outline_thickness)
+    hit = _outline_cache.get(key)
+    if hit is not None and hit[0] is image:
+        return hit[1]
+    surf = extract_sprite_outline(
+        image, outline_color=outline_color, outline_thickness=outline_thickness
     )
+    if len(_outline_cache) > 512:
+        _outline_cache.clear()
+    _outline_cache[key] = (image, surf)
+    return surf
 
 
 _shadow_cache = {}

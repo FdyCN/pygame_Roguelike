@@ -43,31 +43,31 @@ PHASES = [
         "interval": (1.05, 0.85), "burst": 3,
     },
     {
-        "from": 120, "name": "混编",
-        "types": {"ghost": 5, "radish": 3, "slime": 2, "chicken": 2},
+        "from": 120, "name": "混编",   # 远程波：史莱姆拉满
+        "types": {"ghost": 3, "radish": 2, "slime": 5, "chicken": 2},
         "interval": (0.85, 0.62), "burst": 3,
     },
     {
-        "from": 180, "name": "包围",
-        "types": {"ghost": 4, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2},
+        "from": 180, "name": "包围",   # 速度波：快速杂兵成群
+        "types": {"ghost": 2, "radish": 1, "slime": 1, "chicken": 5, "bunny": 5},
         "interval": (0.62, 0.45), "burst": 4,
     },
     {
-        "from": 240, "name": "压迫",
-        "types": {"ghost": 4, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2,
-                  "angrypig": 2},
+        "from": 240, "name": "压迫",   # 重甲波：慢但肉
+        "types": {"ghost": 2, "radish": 4, "slime": 1, "chicken": 1, "bunny": 1,
+                  "angrypig": 5},
         "interval": (0.52, 0.36), "burst": 4,
     },
     {
-        "from": 300, "name": "精英潮",
-        "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 2, "bunny": 2,
-                  "angrypig": 2, "mushroom": 2},
+        "from": 300, "name": "精英潮",  # 混合波：什么都有
+        "types": {"ghost": 3, "radish": 3, "slime": 3, "chicken": 3, "bunny": 3,
+                  "angrypig": 3, "mushroom": 3},
         "interval": (0.42, 0.26), "burst": 5,
     },
     {
-        "from": 420, "name": "混战",
-        "types": {"ghost": 3, "radish": 3, "slime": 2, "chicken": 3, "bunny": 2,
-                  "angrypig": 2, "mushroom": 2},
+        "from": 420, "name": "混战",   # 蘑菇波：中速高伤
+        "types": {"ghost": 2, "radish": 2, "slime": 2, "chicken": 2, "bunny": 2,
+                  "angrypig": 2, "mushroom": 6},
         "interval": (0.32, 0.18), "burst": 6,
     },
     {
@@ -157,8 +157,13 @@ def pick_type(game_time):
 
 
 def target_visible(game_time):
-    """希望屏幕上同时存在多少敌人。前期少，越往后越多。"""
-    return min(36, 8 + game_time / 12.0)
+    """希望屏幕上同时存在多少敌人。
+
+    用二次曲线：前 3 分钟温和（8~15），中段开始咬人（5 分钟约 20），
+    后段陡增（10 分钟 45、终局 60）。线性曲线会让压力过早堆在前两分钟。
+    """
+    t = min(1.0, max(0.0, game_time / 900.0))
+    return 8 + 52 * (t ** 1.8)
 
 
 def pressure(manager, player, game_time):
