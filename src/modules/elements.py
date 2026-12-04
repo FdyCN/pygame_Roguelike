@@ -29,6 +29,8 @@ ELEMENTS = {
     "thunder": {"name": "雷", "color": (200, 160, 255), "short": "雷"},
 }
 
+ELEMENT_NAMES = {k: v["name"] for k, v in ELEMENTS.items()}
+
 MARK_DURATION = 4.0
 REACTION_COOLDOWN = 0.6
 
@@ -105,23 +107,24 @@ def apply_element(enemy, element, player=None, source_damage=0):
         return None
 
     enemy.reaction_cooldown = REACTION_COOLDOWN
-    _trigger(enemy, reaction, source_damage)
+    _trigger(enemy, reaction, source_damage, pair=(current, element))
     return reaction["name"]
 
 
 REACTION_HOOK = None   # Game 会挂上去，用来统计「本局触发了多少次反应」
 
 
-def _trigger(enemy, reaction, base_damage):
+def _trigger(enemy, reaction, base_damage, pair=None):
     name = reaction["name"]
     color = reaction["color"]
     radius = reaction["radius"]
     damage = max(4, int(base_damage * reaction["damage"]))
     if REACTION_HOOK is not None:
         try:
-            REACTION_HOOK(reaction)
+            REACTION_HOOK(reaction, damage)
         except Exception:
             pass
+    _announce_first_time(reaction, pair)
     cx, cy = enemy.rect.centerx, enemy.rect.centery
 
     # 反应本体打在主目标上
@@ -154,12 +157,64 @@ def _trigger(enemy, reaction, base_damage):
                 break
 
     # 表现：粒子 + 反应名 + 一点震屏
-    fx.spawn_particles(cx, cy, color, 16, 150, (2, 3), (0.25, 0.5))
-    fx.add_number(cx, enemy.rect.top - 30, name, color, 12, crit=True, label=True)
+    fx.spawn_particles(cx, cy, color, 22, 170, (2, 3), (0.25, 0.55))
+    # 反应名要做大：这是玩家唯一能"看见"元素系统的入口
+    fx.add_number(cx, enemy.rect.top - 34, name, color, 26, crit=True, label=True)
     fx.add_trauma(reaction.get("shake", 0.18))
     fx.add_hitstop(0.05)
     if name == "超载":
         fx.add_flash(0.18, color)
+
+    _spawn_burst(enemy, radius)
+
+
+_profile = None
+
+
+def bind_profile(profile):
+    """挂上档案，用来做「首次发现某个反应」的一次性教学播报。"""
+    global _profile
+    _profile = profile
+
+
+def _announce_first_time(reaction, pair=None):
+    """第一次触发某个反应时，屏幕中央播报一次，把机制直接教给玩家。"""
+    if _profile is None:
+        return
+    seen = _profile.data.setdefault("seen_reactions", [])
+    if reaction["name"] in seen:
+        return
+    seen.append(reaction["name"])
+    try:
+        _profile.save()
+    except Exception:
+        pass
+    labels = " + ".join(ELEMENT_NAMES.get(k, k) for k in (pair or ()))
+    text = f"发现反应：{reaction['name']}"
+    if labels:
+        text += f"（{labels}）"
+    fx.add_banner(text, reaction["color"], 2.6)
+
+
+_BURST_BY_ELEMENT = {
+    "fire": "images/effects/fire_burst.png",
+    "ice": "images/effects/ice_burst.png",
+    "poison": "images/effects/poison_burst.png",
+    "thunder": "images/effects/thunder_burst.png",
+}
+
+
+def _spawn_burst(enemy, radius):
+    """反应的范围爆炸贴图，让"这一下打到一片"看得见。"""
+    from .weapons.weapon import ExplosionBurst
+
+    mark = getattr(enemy, "reaction_element", None) or getattr(enemy, "element", None)
+    path = _BURST_BY_ELEMENT.get(mark, _BURST_BY_ELEMENT["fire"])
+    try:
+        fx.explosions.append(ExplosionBurst(path, enemy.rect.centerx,
+                                            enemy.rect.centery, radius))
+    except Exception:
+        pass
 
 
 def element_color(element):

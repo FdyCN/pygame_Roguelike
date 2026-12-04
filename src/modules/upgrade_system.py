@@ -132,6 +132,7 @@ class UpgradeManager:
                     description=level_data['description'],
                     icon_path=weapon_config['icon_path']
                 )
+                upgrade_level.weapon_type = weapon_type
                 upgrade_levels.append(upgrade_level)
                 
             self.weapon_upgrades[weapon_type] = WeaponUpgrade(

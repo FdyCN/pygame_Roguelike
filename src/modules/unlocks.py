@@ -34,6 +34,8 @@ UNLOCKS = {
     "weapon:poison_dart": {"coins": 120},
     "weapon:frost_ring": {"coins": 160, "achievement": "survive_5"},
     "weapon:thunder_orb": {"coins": 160},
+    "weapon:flame_ring": {"coins": 140},
+    "weapon:fire_beam": {"coins": 180, "achievement": "survive_3"},
     "weapon:ice_beam": {"achievement": "evolve_three"},
     "weapon:storm_cloud": {"achievement": "killer_500"},
 }

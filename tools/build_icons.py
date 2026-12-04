@@ -433,6 +433,39 @@ def icon_storm_cloud():
     return img
 
 
+def icon_flame_ring():
+    """烈焰环：一圈火舌。"""
+    def ring(d, v):
+        d.arc([3, 3, 29, 29], start=0, end=360, width=5, fill=v)
+    def core(d, v):
+        d.ellipse([12, 12, 20, 20], fill=v)
+    def flames(d, v):
+        for cx, cy in ((16, 1), (16, 27), (1, 16), (27, 16)):
+            d.polygon([(cx, cy - 4), (cx + 3, cy + 3), (cx - 3, cy + 3)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(ring, (0xb8, 0x4a, 0x2a)))
+    img.alpha_composite(_simple(flames, ORANGE))
+    img.alpha_composite(_simple(core, (0xff, 0xe0, 0x9a)))
+    return img
+
+
+def icon_fire_beam():
+    """炎柱：一道横向火柱。"""
+    def bar(d, v):
+        d.rectangle([2, 12, 24, 19], fill=v)
+    def tip(d, v):
+        d.polygon([(24, 8), (31, 15), (24, 23)], fill=v)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.alpha_composite(outlined(bar, (0xa8, 0x42, 0x24)))
+    img.alpha_composite(_simple(lambda d, v: d.rectangle([4, 14, 23, 17], fill=v), ORANGE))
+    img.alpha_composite(_simple(tip, YELLOW))
+    img.alpha_composite(_simple(lambda d, v: (
+        d.polygon([(7, 3), (10, 10), (4, 10)], fill=v),
+        d.polygon([(16, 21), (19, 28), (13, 28)], fill=v),
+    ), ORANGE))
+    return img
+
+
 ICONS = {
     "knife": icon_knife,
     "fireball": icon_fireball,
@@ -455,6 +488,8 @@ ICONS = {
     "thunder_orb": icon_thunder_orb,
     "ice_beam": icon_ice_beam,
     "storm_cloud": icon_storm_cloud,
+    "flame_ring": icon_flame_ring,
+    "fire_beam": icon_fire_beam,
     "poison_cloud": icon_poison_cloud,
     "orbit_blade": icon_orbit_blade,
     "thunder_beam": icon_thunder_beam,
@@ -464,7 +499,7 @@ ICONS = {
 # 用「图标文件名」，不是武器 type（frost_nova 的图标叫 nova.png）
 EVOLVABLE = ["knife", "fireball", "nova", "poison_cloud", "orbit_blade",
              "thunder_beam", "axe", "poison_dart", "frost_ring", "thunder_orb",
-             "ice_beam", "storm_cloud"]
+             "ice_beam", "storm_cloud", "flame_ring", "fire_beam"]
 
 
 def build_evolutions():

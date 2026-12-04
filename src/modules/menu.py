@@ -374,7 +374,7 @@ class GameOverMenu(Menu):
 
     def __init__(self, screen):
         super().__init__(screen)
-        self.width, self.height = 420, 340
+        self.width, self.height = 480, 360
         self._layout()
         self.list = OptionList(self.OPTIONS, self.rect.x + 40, self.rect.y + 110,
                                self.rect.width - 80, 54, 14)
@@ -382,14 +382,18 @@ class GameOverMenu(Menu):
         self.victory = False
 
     def show(self, stats=None, victory=False):
+        self.stats = stats
+        self.victory = victory
+        lines = max(1, len(str(stats or "").split("\n")))
+        # 面板高度跟着统计行数涨，别让按钮超出面板
+        self.width = 480
+        self.height = 62 + lines * 28 + 18 + (54 * len(self.OPTIONS) + 14 * (len(self.OPTIONS) - 1)) + 24
         super().show()
         self._layout()
         self.list.x = self.rect.x + 40
-        self.list.y = self.rect.y + 110
+        self.list.y = self.rect.top + 62 + lines * 28 + 18
         self.list.width = self.rect.width - 80
         self.list.index = 0
-        self.stats = stats
-        self.victory = victory
 
     def update(self, mouse_pos):
         pass
@@ -409,8 +413,11 @@ class GameOverMenu(Menu):
         t = render_text("通 关 !" if self.victory else "你 挂 了", border, 36)
         self.screen.blit(t, t.get_rect(centerx=self.rect.centerx, top=self.rect.top + 18))
         if self.stats:
-            info = render_text(self.stats, PALETTE["text_dim"], 24)
-            self.screen.blit(info, info.get_rect(centerx=self.rect.centerx, top=self.rect.top + 66))
+            y = self.rect.top + 60
+            for line in str(self.stats).split("\n"):
+                info = render_text(line, PALETTE["text_dim"], 24, shadow=False)
+                self.screen.blit(info, info.get_rect(centerx=self.rect.centerx, top=y))
+                y += 28
         self.list.render(self.screen)
 
 
@@ -494,6 +501,30 @@ class UpgradeMenu(Menu):
         self.index = 0
         resource_manager.play_sound("menu_select")
         return True
+
+    def _reaction_hint(self, upgrade):
+        """武器卡片上标一句「和现有武器能触发什么反应」，引导玩家凑元素。"""
+        from .elements import ELEMENTS, ELEMENT_NAMES, REACTIONS
+        from .upgrade_system import WeaponUpgradeLevel
+        from .weapons.weapons_data import get_weapon_config
+
+        if not self.player or not isinstance(upgrade, WeaponUpgradeLevel):
+            return None
+        wtype = getattr(upgrade, "weapon_type", None)
+        cfg = get_weapon_config(wtype) if wtype else None
+        element = (cfg or {}).get("element")
+        if not element:
+            return None
+        owned = {w.element for w in self.player.weapons if getattr(w, "element", None)}
+        owned.discard(element)
+        names = []
+        for other in owned:
+            reaction = REACTIONS.get(frozenset((element, other)))
+            if reaction:
+                names.append(reaction["name"])
+        if not names:
+            return None
+        return ("★ " + " / ".join(names[:2]), (255, 214, 120))
 
     def _render_reroll_hint(self):
         if not self.player or self.mode == "chest":
@@ -596,5 +627,11 @@ class UpgradeMenu(Menu):
             effects = "  ".join(_fmt_effect(k, v) for k, v in list(upgrade.effects.items())[:3])
             eff = render_text(effects, PALETTE["text_dim"], 24, shadow=False)
             self.screen.blit(eff, (x, card.y + 82))
+
+            hint = self._reaction_hint(upgrade)
+            if hint:
+                text, color = hint
+                tag = render_text(text, color, 24, shadow=False)
+                self.screen.blit(tag, tag.get_rect(right=card.right - 14, centery=card.centery))
 
         self._render_reroll_hint()

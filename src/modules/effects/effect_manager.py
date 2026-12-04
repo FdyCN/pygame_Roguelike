@@ -16,7 +16,7 @@ from ..resource_manager import resource_manager
 from ..utils import PALETTE, FontManager
 
 MAX_NUMBERS = 90
-MAX_LABELS_PER_FRAME = 2   # 反应名一帧最多显示两条，不然糊成一片
+MAX_LABELS_PER_FRAME = 4   # 反应名一帧最多显示四条（原来 2 条，基本看不到）
 MAX_PARTICLES = 260
 
 # 数字出现时的上升距离 / 存活时间

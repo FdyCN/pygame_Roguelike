@@ -46,7 +46,8 @@ class Game:
 
         self.profile = Profile()
         self.profile_menu = ProfileMenu(screen, self.profile)
-        self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0}
+        self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0,
+                          "reaction_damage": 0}
         self._run_settled = False
 
         self.player = None
@@ -122,7 +123,8 @@ class Game:
         from .unlocks import available_weapons, available_maps
         self.player.available_weapons = available_weapons(self.profile)
         self._apply_meta_upgrades()
-        self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0}
+        self.run_stats = {"damage_taken": 0.0, "evolutions": 0, "reactions": 0,
+                          "reaction_damage": 0}
         self._run_settled = False
 
         self.enemy_manager = EnemyManager()
@@ -131,6 +133,7 @@ class Game:
         self.item_manager.on_chest = self._on_chest_collected
         elements.bind(self.enemy_manager)
         elements.REACTION_HOOK = self._on_reaction
+        elements.bind_profile(self.profile)
 
         self._set_map_boundaries()
 
@@ -404,6 +407,18 @@ class Game:
             "reactions": self.run_stats.get("reactions", 0),
         }
 
+    def _result_text(self, clock=None):
+        if clock is None:
+            clock = f"{int(self.game_time // 60):02d}:{int(self.game_time % 60):02d}"
+        lines = [f"存活 {clock}   击杀 {self.kill_num}   等级 {self.player.level}"]
+        reactions = self.run_stats.get("reactions", 0)
+        if reactions:
+            dmg = self.run_stats.get("reaction_damage", 0)
+            lines.append(f"元素反应 {reactions} 次 · 造成 {dmg} 伤害")
+        if self.run_stats.get("evolutions"):
+            lines.append(f"进化 {self.run_stats['evolutions']} 把武器")
+        return "\n".join(lines)
+
     def _settle_run(self):
         """一局结束（死亡或通关）：金币入库 + 成就结算。只跑一次。"""
         if self._run_settled or not self.player:
@@ -418,8 +433,9 @@ class Game:
         self.profile.save()
         self.last_run_reward = {"coins": earned, "achievements": newly}
 
-    def _on_reaction(self, reaction):
+    def _on_reaction(self, reaction, damage=0):
         self.run_stats["reactions"] = self.run_stats.get("reactions", 0) + 1
+        self.run_stats["reaction_damage"] = self.run_stats.get("reaction_damage", 0) + int(damage)
 
     def _on_chest_collected(self):
         self.pending_chests += 1
@@ -482,18 +498,14 @@ class Game:
             self.game_over = True
             self.victory = True
             self._settle_run()
-            self.game_over_menu.show(
-                f"存活 15:00   击杀 {self.kill_num}   等级 {self.player.level}",
-                victory=True)
+            self.game_over_menu.show(self._result_text("15:00"), victory=True)
             resource_manager.play_sound("level_up")
             return
 
         if self.player and self.player.health <= 0 and not self.game_over:
             self.game_over = True
             self._settle_run()
-            self.game_over_menu.show(
-                f"存活 {int(self.game_time // 60):02d}:{int(self.game_time % 60):02d}"
-                f"   击杀 {self.kill_num}   等级 {self.player.level}")
+            self.game_over_menu.show(self._result_text())
             resource_manager.play_sound("player_death")
             return
 
