@@ -142,3 +142,30 @@ def test_chest_gives_multiple_picks(game):
     game.choose_upgrade(game.upgrade_menu.options[0])
     assert not game.upgrade_menu.is_active
     assert game.chest_queue == []
+
+
+def test_evolution_card_shows_damage_multiplier(game):
+    """进化卡片必须写清楚伤害倍率，不然玩家不知道强在哪。"""
+    from modules.weapons.evolution import EvolutionOption
+
+    player = game.player
+    player.add_weapon("thunder_beam")
+    weapon = next(w for w in player.weapons if w.type == "thunder_beam")
+    option = EvolutionOption(weapon, WEAPONS_CONFIG["thunder_beam"]["evolution"])
+    assert "damage_mult" in option.effects
+    assert option.effects["damage_mult"] > 1.0
+
+
+def test_evolved_weapon_is_visually_marked(game):
+    from modules.weapons.weapons_data import get_weapon_config
+
+    player = game.player
+    player.add_weapon("thunder_beam")
+    weapon = next(w for w in player.weapons if w.type == "thunder_beam")
+    cfg = get_weapon_config("thunder_beam")
+    for lv in range(1, 6):
+        player.apply_weapon_upgrade("thunder_beam", lv, cfg["levels"][lv - 1]["effects"])
+    before = weapon.current_stats[WeaponStatType.DAMAGE]
+    weapon.evolve(cfg["evolution"])
+    assert weapon.evolved is True
+    assert weapon.current_stats[WeaponStatType.DAMAGE] > before

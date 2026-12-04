@@ -22,6 +22,7 @@ class Slime(Enemy):
         self.projectiles = []
         self.charge = 0.0            # 起手预警时间，开火前先亮一下
         self.charge_time = self.config.get("charge_time", 0.3)
+        self.keep_range = (self.min_attack_range + self.attack_range) * 0.45
 
     def update(self, dt, player):
         super().update(dt, player)
@@ -50,6 +51,38 @@ class Slime(Enemy):
         if self.attack_cooldown <= 0 and self.min_attack_range < dist < self.attack_range:
             self.charge = self.charge_time
 
+    def _move(self, dt, player):
+        """远程怪不该像近战一样贴脸。
+
+        原来它继承的是"直线追人"，追击速度 76 比后撤速度 45 快，
+        结果会被推到最小射程以内卡住——既不后退也不开火，
+        玩家体感就是「史莱姆站在我身上，然后子弹凭空冒出来」。
+        """
+        dx = player.world_x - self.rect.centerx
+        dy = player.world_y - self.rect.centery
+        dist = math.hypot(dx, dy)
+        if dist < 1:
+            return
+
+        keep = self.keep_range           # 想保持的距离
+        if dist < keep - 30:
+            # 太近：全速后退
+            self.rect.x -= int(dx / dist * self.speed * dt)
+            self.rect.y -= int(dy / dist * self.speed * dt)
+            self.facing_right = dx < 0
+        elif dist > keep + 90:
+            # 太远：靠近
+            self.rect.x += int(dx / dist * self.speed * 0.8 * dt)
+            self.rect.y += int(dy / dist * self.speed * 0.8 * dt)
+            self.facing_right = dx > 0
+        else:
+            # 正好在射程带里：左右横移，别贴上去
+            side = -1 if int(self.rect.centerx // 40) % 2 else 1
+            self.rect.y += int(side * self.speed * 0.45 * dt)
+            self.facing_right = dx > 0
+        if self.hurt_timer <= 0:
+            self.set_animation("walk")
+
     def _fire_at(self, player):
         """按玩家当前速度做一次提前量，不然慢弹永远打空、看起来像乱射。"""
         cx, cy = self.rect.centerx, self.rect.centery
@@ -75,8 +108,8 @@ class Slime(Enemy):
             if p.lifetime <= 0 or p.traveled > 460:
                 self.projectiles.remove(p)
                 continue
-            if math.hypot(p.x - player.world_x, p.y - player.world_y) < \
-                    player.rect.width / 2 + p.radius:
+            # 判定半径收窄到 13：原来 16+6=22，擦着边也算中，手感很怪
+            if math.hypot(p.x - player.world_x, p.y - player.world_y) < 13:
                 # 命中就消耗掉；玩家无敌时也算被挡下，别让它穿身而过继续飞
                 if not player.invincible:
                     player.take_damage(p.damage)

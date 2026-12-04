@@ -287,10 +287,11 @@ class EffectManager:
         return True
 
     def shake_offset(self):
-        if self.trauma <= 0:
-            return 0, 0
-        mag = self._max_offset * (self.trauma ** 2)
-        return int(round(random.uniform(-mag, mag))), int(round(random.uniform(-mag, mag)))
+        """画面震动已关闭（玩家反馈：只有干扰，没有正反馈）。
+
+        add_trauma 的调用保留着——以后如果想做个开关，把这里改回来就行。
+        """
+        return 0, 0
 
     # ---------------- 渲染 ----------------
 

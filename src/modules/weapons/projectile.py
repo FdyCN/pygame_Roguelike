@@ -26,6 +26,7 @@ class Projectile:
         "lifetime", "base_image", "image", "rect", "hit_ids",
         "pierce_left", "pierce_reduction", "homing", "target", "explode",
         "explosion_radius", "element", "dead", "trail_timer", "spin", "angle",
+        "evolved",
     )
 
     def __init__(self, weapon, x, y, nx, ny, stats, config):
@@ -50,6 +51,7 @@ class Projectile:
         self.spin = bool(config.get("spin", False))
         self.element = weapon.element
 
+        self.evolved = False
         self.target = None
         self.hit_ids = set()
         self.dead = False
@@ -141,6 +143,13 @@ class Projectile:
         return True
 
     def render(self, screen, camera_x, camera_y):
+        if getattr(self, "evolved", False):
+            img = pygame.transform.scale(self.image, (int(self.image.get_width() * 1.35),
+                                                      int(self.image.get_height() * 1.35)))
+            sx = int(self.world_x - camera_x + screen.get_width() // 2)
+            sy = int(self.world_y - camera_y + screen.get_height() // 2)
+            screen.blit(img, img.get_rect(center=(sx, sy)))
+            return
         px = int(self.world_x - camera_x + screen.get_width() // 2)
         py = int(self.world_y - camera_y + screen.get_height() // 2)
         screen.blit(self.image, (px - self.image.get_width() // 2,

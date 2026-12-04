@@ -70,6 +70,7 @@ class ProjectileArchetype:
 
     def render(self, weapon, screen, camera_x, camera_y):
         for p in weapon.projectiles:
+            p.evolved = getattr(weapon, "evolved", False)
             p.render(screen, camera_x, camera_y)
 
 
@@ -230,15 +231,30 @@ class BeamArchetype:
         fx.add_trauma(0.10)
 
     def render(self, weapon, screen, camera_x, camera_y):
+        evolved = getattr(weapon, "evolved", False)
         for (x1, y1, x2, y2, life, color) in self.beams:
             a = max(0.0, min(1.0, life / 0.12))
             sx1 = int(x1 - camera_x + screen.get_width() // 2)
             sy1 = int(y1 - camera_y + screen.get_height() // 2)
             sx2 = int(x2 - camera_x + screen.get_width() // 2)
             sy2 = int(y2 - camera_y + screen.get_height() // 2)
-            width = max(1, int(10 * a))
-            pygame.draw.line(screen, color, (sx1, sy1), (sx2, sy2), width)
-            pygame.draw.line(screen, (255, 255, 255), (sx1, sy1), (sx2, sy2), max(1, width // 3))
+            if evolved:
+                # 进化后是「双层辉光 + 末端爆点」，一眼能看出不是原来那道
+                glow = max(2, int(26 * a))
+                pygame.draw.line(screen, tuple(int(c * 0.45) for c in color),
+                                 (sx1, sy1), (sx2, sy2), glow)
+                pygame.draw.line(screen, color, (sx1, sy1), (sx2, sy2), max(2, int(15 * a)))
+                pygame.draw.line(screen, (255, 255, 255), (sx1, sy1), (sx2, sy2),
+                                 max(2, int(7 * a)))
+                if a > 0.35:
+                    r = int(7 * a)
+                    pygame.draw.circle(screen, (255, 255, 255), (sx2, sy2), r)
+                    pygame.draw.circle(screen, color, (sx2, sy2), r + 3, 2)
+            else:
+                width = max(1, int(10 * a))
+                pygame.draw.line(screen, color, (sx1, sy1), (sx2, sy2), width)
+                pygame.draw.line(screen, (255, 255, 255), (sx1, sy1), (sx2, sy2),
+                                 max(1, width // 3))
 
 
 ARCHETYPES = {

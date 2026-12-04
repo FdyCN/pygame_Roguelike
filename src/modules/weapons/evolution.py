@@ -26,9 +26,10 @@ class EvolutionOption:
         self.description = spec.get("desc", "")
         self.level = REQUIRED_WEAPON_LEVEL
         self.effects = dict(spec.get("extra", {}))
-        # 伤害倍率也算一条效果，显示在卡片上
+        # 伤害倍率也要显示出来——不然玩家根本不知道进化后强在哪
         mult = spec.get("damage_mult", 1.0)
         if mult != 1.0:
+            self.effects["damage_mult"] = mult
             self._damage_mult = mult
         self.icon = None
         # 和 Weapon.evolve 用同一套推导（frost_nova 的图标文件叫 nova.png）

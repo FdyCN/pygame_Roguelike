@@ -23,6 +23,7 @@ STAT_LABELS = {
     "element_power": "元素伤害",
     "shield": "护盾",
     "radius": "范围",
+    "damage_mult": "伤害",
     "range": "射程",
     "slow_percent": "减速",
     "freeze_duration": "冰冻时长",
@@ -42,6 +43,7 @@ STAT_LABELS = {
     "slow_percent": "减速",
     "cooldown": "冷却",
     "radius": "范围",
+    "damage_mult": "伤害",
 }
 
 VALUE_SUFFIX = {
@@ -63,6 +65,8 @@ def _fmt_effect(stat, value):
     label = STAT_LABELS.get(key, key)
     if isinstance(value, bool):
         return f"{label}: {'是' if value else '否'}"
+    if key == "damage_mult":
+        return f"{label} ×{value:g}"
     # 这几种是「0.15 = 15%」的比率，显示成百分比更好读
     if key in ("crit_chance", "element_power", "defense", "luck", "attack_power",
                "speed") and isinstance(value, (int, float)):

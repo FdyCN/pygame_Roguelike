@@ -97,3 +97,37 @@ def test_mask_collision_uses_explicit_offset():
     s2.image, s2.rect, s2.mask = b, pygame.Rect(500, 500, 10, 10), None
     assert apply_mask_collision(s1, s2, offset=(5, 5))
     assert not apply_mask_collision(s1, s2, offset=(50, 50))
+
+
+def test_slime_keeps_distance_and_keeps_firing(game):
+    """回归：史莱姆原来会一路追到玩家脸上，卡在射程内既不后退也不开火。"""
+    import math
+
+    player = game.player
+    player.weapons.clear()
+    player.health_component.max_health = 99999
+    player.health_component.health = 99999
+
+    slime = game.enemy_manager.spawn_enemy("slime", player.world_x + 250, player.world_y)
+    slime.max_health = slime.health = 999999
+
+    shots = []
+    original = slime._fire_at
+    slime._fire_at = lambda pl: (shots.append(1), original(pl))[1]
+
+    for _ in range(60 * 10):
+        game.update(1 / 60)
+
+    dist = math.hypot(slime.rect.centerx - player.world_x,
+                      slime.rect.centery - player.world_y)
+    assert dist > slime.min_attack_range * 0.8, f"史莱姆贴太近了：{dist:.0f}"
+    assert len(shots) >= 3, f"10 秒只开了 {len(shots)} 枪，射程逻辑有问题"
+
+
+def test_screen_shake_is_disabled():
+    """画面震动已关闭（玩家反馈没有正反馈）。"""
+    from modules.effects import fx
+
+    fx.trauma = 1.0
+    assert fx.shake_offset() == (0, 0)
+    fx.trauma = 0.0
