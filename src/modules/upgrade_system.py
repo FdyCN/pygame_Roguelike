@@ -156,10 +156,25 @@ class UpgradeManager:
         # 所以要给「手上已有的武器/被动」更高权重，让构筑能收束。
         candidate_pool = []
 
-        W_EXISTING_WEAPON = 3.0
-        W_EXISTING_PASSIVE = 2.0
-        W_NEW_WEAPON = 1.2
-        W_NEW_PASSIVE = 1.0
+        # 权重会随槽位填充度变化：
+        #   前期（<3 把武器）多给新武器 —— 让玩家能试到不同武器和元素组合
+        #   后期（>=4 把）偏向已有武器 —— 让构筑能收束，不至于样样稀松
+        # 以前是写死的 3.0 / 1.2，结果新武器只占 12.7%，玩家很难发现新东西。
+        max_w = getattr(player.weapon_manager, "max_weapons", 6)
+        fill = len(player.weapons) / max(1, max_w)
+        if fill < 0.5:
+            W_EXISTING_WEAPON, W_NEW_WEAPON = 2.0, 2.6
+        elif fill < 0.84:
+            W_EXISTING_WEAPON, W_NEW_WEAPON = 2.6, 1.5
+        else:
+            W_EXISTING_WEAPON, W_NEW_WEAPON = 3.0, 1.0
+
+        max_p = getattr(player.passive_manager, "max_passives", 6)
+        pfill = len(player.passives) / max(1, max_p)
+        if pfill < 0.5:
+            W_EXISTING_PASSIVE, W_NEW_PASSIVE = 1.4, 1.6
+        else:
+            W_EXISTING_PASSIVE, W_NEW_PASSIVE = 2.0, 1.0
         
         # 检查是否所有武器和被动都已满级
         all_weapons_maxed = True
