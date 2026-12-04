@@ -1,10 +1,15 @@
+import math
+import random
+
 import pygame
 
 from . import elements
 from .effects import fx
 from .enemies.enemy_manager import EnemyManager
+from .items.item import Item
 from .items.item_manager import ItemManager
 from .map_manager import MapManager
+from .world.breakable import BOX_COUNT, BoxManager
 from .menu import GameOverMenu, PauseMenu, UpgradeMenu
 from .menus.main_menu import MainMenu
 from .menus.profile_menu import ProfileMenu
@@ -137,6 +142,10 @@ class Game:
         self.enemy_manager.set_difficulty("normal")
         self.item_manager = ItemManager()
         self.item_manager.on_chest = self._on_chest_collected
+        self.box_manager = BoxManager()
+        self.box_manager.spawn_random(
+            BOX_COUNT, (map_width, map_height),
+            avoid=(self.player.world_x, self.player.world_y))
         elements.bind(self.enemy_manager)
         elements.REACTION_HOOK = self._on_reaction
 
@@ -462,6 +471,21 @@ class Game:
         self.profile.save()
         self.last_run_reward = {"coins": earned, "achievements": newly}
 
+    def _on_box_broken(self, box):
+        """打碎木箱：掉金币，偶尔掉血包。"""
+        from .effects import fx as _fx
+
+        _fx.spawn_particles(box.world_x, box.world_y, (196, 150, 96), 10, 120, (2, 3), (0.2, 0.4))
+        _fx.add_trauma(0.08)
+        coins = random.randint(2, 5)
+        if self.item_manager:
+            for _ in range(coins):
+                self.item_manager.items.append(
+                    Item(box.world_x + random.randint(-12, 12),
+                         box.world_y + random.randint(-10, 10), "coin"))
+            if random.random() < 0.35:
+                self.item_manager.items.append(Item(box.world_x, box.world_y, "health"))
+
     def _on_reaction(self, reaction, damage=0):
         self.run_stats["reactions"] = self.run_stats.get("reactions", 0) + 1
         self.run_stats["reaction_damage"] = self.run_stats.get("reaction_damage", 0) + int(damage)
@@ -565,6 +589,8 @@ class Game:
             self.player.update_weapons(dt, self._visible_enemies())
             if self.item_manager:
                 self.item_manager.update(dt, self.player)
+            if getattr(self, "box_manager", None):
+                self.box_manager.update(dt)
             self._check_collisions()
 
             # 升级判定
@@ -658,6 +684,9 @@ class Game:
         if self.item_manager:
             self.item_manager.render(self.view, cam_x, cam_y,
                                      self.view_center_x, self.view_center_y)
+        if getattr(self, "box_manager", None):
+            self.box_manager.render(self.view, cam_x, cam_y,
+                                    self.view_center_x, self.view_center_y)
         if self.player:
             self.player.render(
                 self.view,
@@ -730,6 +759,37 @@ class Game:
                     if should_destroy:
                         projectile.kill()
                         break
+
+        # 投射物 × 木箱（木箱不进敌人列表，单独判）
+        boxes = getattr(getattr(self, "box_manager", None), "boxes", None)
+        if boxes:
+            for weapon in player.weapons:
+                for projectile in weapon.get_projectiles():
+                    if projectile.dead:
+                        continue
+                    box, broke = self.box_manager.hit(
+                        projectile.world_x, projectile.world_y,
+                        max(projectile.rect.width, projectile.rect.height) / 2,
+                        projectile.damage)
+                    if box is None:
+                        continue
+                    if broke:
+                        self._on_box_broken(box)
+                    resource_manager.play_sound("enemy_hit")
+                    projectile.kill()
+
+        # 玩家 × 木箱：走过去撞一下就碎（不然没有敌人时武器不开火，箱子永远打不破）
+        boxes = getattr(getattr(self, "box_manager", None), "boxes", None)
+        if boxes:
+            for box in list(boxes):
+                if box.broken:
+                    continue
+                if math.hypot(box.world_x - player.world_x,
+                              box.world_y - player.world_y) > box.size[0] * 0.7 + player.rect.width * 0.4:
+                    continue
+                box.take_damage(box.health)
+                self._on_box_broken(box)
+                resource_manager.play_sound("enemy_hit")
 
         # 玩家 × 敌人（用世界坐标做像素级判定——之前用屏幕 rect，近战永远打不中）
         for enemy in list(enemies):
