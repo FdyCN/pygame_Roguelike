@@ -836,3 +836,16 @@ def _apply_level3_spikes():
 
 
 _apply_level3_spikes()
+
+
+# ---------------- 整体节奏 ----------------
+# 弹体速度降一档；寿命按比例补回来，保证「射程」不变，只是飞得更慢、看得更清。
+PROJECTILE_TEMPO = 0.94
+
+for _cfg in WEAPONS_CONFIG.values():
+    for _lvl in _cfg["levels"]:
+        _effects = _lvl["effects"]
+        if S.PROJECTILE_SPEED in _effects:
+            _effects[S.PROJECTILE_SPEED] = int(_effects[S.PROJECTILE_SPEED] * PROJECTILE_TEMPO)
+        if S.LIFETIME in _effects:
+            _effects[S.LIFETIME] = round(_effects[S.LIFETIME] / PROJECTILE_TEMPO, 2)

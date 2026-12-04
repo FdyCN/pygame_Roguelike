@@ -1,6 +1,6 @@
 """游戏版本号。改动看 CHANGELOG.md。"""
 
-__version__ = "0.17.1"
+__version__ = "0.18.0"
 VERSION = __version__
 
 

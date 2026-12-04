@@ -27,7 +27,7 @@ DEFAULT_HERO_CONFIG = {
     "animations": _anims("Ninja Frog"),
     "base_stats": {
         "max_health": 100,
-        "speed": 200,
+        "speed": 168,
         "defense": 0.0,
         "health_regen": 0.0,
         "exp_multiplier": 1.0,
@@ -52,7 +52,7 @@ HERO_CONFIGS = {
         "animations": _anims("Mask Dude"),
         "base_stats": {
             "max_health": 80,
-            "speed": 250,
+            "speed": 208,
             "defense": 0.0,
             "health_regen": 0.0,
             "exp_multiplier": 1.15,
@@ -74,7 +74,7 @@ HERO_CONFIGS = {
         "animations": _anims("Pink Man"),
         "base_stats": {
             "max_health": 130,
-            "speed": 180,
+            "speed": 152,
             "defense": 0.15,
             "health_regen": 0.5,
             "exp_multiplier": 0.9,
@@ -96,7 +96,7 @@ HERO_CONFIGS = {
         "animations": _anims("Virtual Guy"),
         "base_stats": {
             "max_health": 90,
-            "speed": 210,
+            "speed": 176,
             "defense": 0.0,
             "health_regen": 0.2,
             "exp_multiplier": 1.0,

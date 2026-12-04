@@ -133,7 +133,7 @@ ENEMY_CONFIGS = {
         "attack_range": 430,
         "min_attack_range": 160,
         "attack_cooldown": 1.8,
-        "projectile_speed": 235,
+        "projectile_speed": 200,
         "charge_time": 0.4,
     },
     # ---------------- 精英 / 小 BOSS ----------------
@@ -215,3 +215,12 @@ def get_spawn_pool(game_time):
         for t, c in ENEMY_CONFIGS.items()
         if game_time >= c.get("spawn_from", 0)
     }
+
+
+# ---------------- 整体节奏 ----------------
+# 玩家反馈：整体速度偏快（玩家/怪物/子弹一起快），反应时间不够。
+# 用一个统一系数压一档，比逐个改数值好维护。
+ENEMY_TEMPO = 0.80
+
+for _type, _cfg in ENEMY_CONFIGS.items():
+    _cfg["speed"] = max(16, int(_cfg["speed"] * ENEMY_TEMPO))
