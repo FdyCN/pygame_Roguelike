@@ -62,11 +62,6 @@ python src/main.py
 - 打击感：伤害数字 / 命中闪白 / 屏震 / 命中停顿（hitstop）+ 暴击
 - 3 张存档位
 
-## 架构
-
-想看模块划分、一帧的执行顺序、以及「加武器/加敌人/加地图要改哪里」，见
-[`docs/architecture.md`](docs/architecture.md)。
-
 ## 项目结构
 
 ```
@@ -164,11 +159,16 @@ v2 是 2026 年用 `deepseek-v4.1-flash-1017` 做的。
 - 字体：[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)（SIL OFL 1.1）
 - 图标 / 特效 / 音效：本项目脚本生成
 
+## 文档
+
+- [游戏设计文档（GDD）](docs/GDD.md) —— 系统、数值、时间轴，设计的唯一真相
+- [Roadmap](docs/ROADMAP.md) —— 已完成 / 下一步 / 发布前还要做什么
+- [架构说明](docs/architecture.md) —— 模块划分、加内容改哪里
+- [v1 → v2 对照](docs/v1-vs-v2.md) —— 这次重构到底改了什么
+
 ## 还没做
 
-- [ ] 宝箱抽奖、可击破木箱
-- [ ] 设置界面（音量、按键）
-- [ ] 全局元进度（解锁英雄 / 地图）
+见 [Roadmap](docs/ROADMAP.md)。简单说：元进度（金币解锁 / 成就）、大 boss 差异化、设置菜单、打包发布。
 
 ## License
 
