@@ -111,6 +111,21 @@ def apply_element(enemy, element, player=None, source_damage=0):
     return reaction["name"]
 
 
+_reaction_sound_cd = 0.0
+
+
+def _play_reaction_sound():
+    """反应音效要节流，不然一秒十几次会炸耳朵。"""
+    global _reaction_sound_cd
+    import time
+    now = time.monotonic()
+    if now - _reaction_sound_cd < 0.12:
+        return
+    _reaction_sound_cd = now
+    from .resource_manager import resource_manager
+    resource_manager.play_sound("reaction")
+
+
 REACTION_HOOK = None   # Game 会挂上去，用来统计「本局触发了多少次反应」
 
 
@@ -159,6 +174,7 @@ def _trigger(enemy, reaction, base_damage, pair=None):
     fx.spawn_particles(cx, cy, color, 22, 170, (2, 3), (0.25, 0.55))
     # 反应名走「效果文字」通道：比伤害数字大一圈，节奏也慢一点
     fx.add_pop(name, cx, enemy.rect.top - 26, color, 24, cooldown=0.25)
+    _play_reaction_sound()
     fx.add_trauma(reaction.get("shake", 0.18))
     fx.add_hitstop(0.05)
     if name == "超载":

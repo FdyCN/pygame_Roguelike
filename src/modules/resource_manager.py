@@ -142,11 +142,20 @@ class ResourceManager:
             ("fireball_explode", "sounds/fireball_explode.wav", 0.6),
             ("frost_nova_cast", "sounds/frost_nova_cast.wav", 0.5),
             ("frost_nova_explode", "sounds/frost_nova_explode.wav", 0.6),
+            ("evolve", "sounds/evolve.wav", 0.6),
+            ("chest_open", "sounds/chest_open.wav", 0.6),
+            ("achievement", "sounds/achievement.wav", 0.6),
+            ("box_break", "sounds/box_break.wav", 0.5),
+            ("reaction", "sounds/reaction.wav", 0.45),
+            ("boss_enrage", "sounds/boss_enrage.wav", 0.65),
+            ("boss_slam", "sounds/boss_slam.wav", 0.6),
         ]:
             snd = self.load_sound(key, rel)
             if snd:
                 snd.set_volume(vol)
-        self.load_music("background", "music/background.ogg")
+        # 之前挂的是 music/background.ogg —— 这个文件根本不存在，所以一直是静音。
+        self.load_music("field", "sounds/bgm_field.ogg")
+        self.load_music("battle", "sounds/bgm_battle.ogg")
         pygame.mixer.music.set_volume(self.music_volume)
 
     def load_sound(self, name, file_path):

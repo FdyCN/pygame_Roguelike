@@ -56,6 +56,8 @@ class BossEnemy(Enemy):
         self.speed = int(self._base_speed * ENRAGE_SPEED)
         self.base_speed = self.speed
         self.flash = 0.3
+        from ...resource_manager import resource_manager
+        resource_manager.play_sound("boss_enrage")
         fx.add_banner("狂 暴", (255, 120, 110), 1.6)
         fx.add_trauma(0.5)
 
@@ -89,6 +91,8 @@ class BossEnemy(Enemy):
         self.pending_slam = None
         if math.hypot(player.world_x - x, player.world_y - y) <= SLAM_RADIUS:
             player.take_damage(SLAM_DAMAGE)
+        from ...resource_manager import resource_manager
+        resource_manager.play_sound("boss_slam")
         fx.spawn_particles(x, y, (255, 150, 80), 18, 160, (2, 3), (0.2, 0.45))
         fx.add_trauma(0.4)
         fx.add_hitstop(0.06)

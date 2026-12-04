@@ -59,6 +59,8 @@ def settle(profile, summary):
         newly.append(ach)
 
     if newly:
+        from .resource_manager import resource_manager
+        resource_manager.play_sound("achievement")
         profile.save()
         fx.add_banner(f"成就达成：{newly[0]['name']}", (255, 214, 120), 2.4)
     return newly

@@ -40,6 +40,7 @@ class Game:
         self.paused = False
         self.game_over = False
         self.victory = False
+        self._music_stage = 0
         self.chest_queue = []
         self.chest_cards_left = 0
         self._pause_snapshot = None
@@ -173,7 +174,7 @@ class Game:
         self.game_over = False
         self.paused = False
         self._reset_world(map_id, hero_id)
-        resource_manager.play_music("background", loops=-1)
+        resource_manager.play_music("field", loops=-1)
         if not self.profile.data.get("tutorial_seen"):
             self.tutorial_menu.show()
 
@@ -273,7 +274,7 @@ class Game:
 
             self._update_camera()
             self._set_map_boundaries()
-            resource_manager.play_music("background", loops=-1)
+            resource_manager.play_music("field", loops=-1)
             return True
 
         except Exception as e:
@@ -419,6 +420,7 @@ class Game:
     def _open_next_chest(self):
         if self.upgrade_menu.is_active or not self.chest_queue:
             return
+        resource_manager.play_sound("chest_open")
         self.chest_cards_left = self.chest_queue.pop(0)
         self.upgrade_menu.show_chest(self.player, self, cards_left=self.chest_cards_left)
 
@@ -444,6 +446,16 @@ class Game:
             "evolutions": self.run_stats.get("evolutions", 0),
             "reactions": self.run_stats.get("reactions", 0),
         }
+
+    MUSIC_SWITCH_AT = 240.0
+
+    def _tick_music(self):
+        """4 分钟之后换成战斗曲（只切一次）。"""
+        if getattr(self, "_music_stage", 0) >= 1:
+            return
+        if self.game_time >= self.MUSIC_SWITCH_AT:
+            self._music_stage = 1
+            resource_manager.play_music("battle", loops=-1)
 
     def _result_text(self, clock=None):
         if clock is None:
@@ -475,6 +487,7 @@ class Game:
         """打碎木箱：掉金币，偶尔掉血包。"""
         from .effects import fx as _fx
 
+        resource_manager.play_sound("box_break")
         _fx.spawn_particles(box.world_x, box.world_y, (196, 150, 96), 10, 120, (2, 3), (0.2, 0.4))
         _fx.add_trauma(0.08)
         coins = random.randint(2, 5)
@@ -497,6 +510,7 @@ class Game:
     def _apply_upgrade(self, upgrade_level):
         if isinstance(upgrade_level, EvolutionOption):
             upgrade_level.weapon.evolve(self._evolution_spec(upgrade_level.weapon))
+            resource_manager.play_sound("evolve")
             self.run_stats["evolutions"] = self.run_stats.get("evolutions", 0) + 1
             fx.add_banner("进 化 ！", (255, 220, 120), 2.2)
             fx.add_flash(0.4, (255, 220, 120))
@@ -578,6 +592,7 @@ class Game:
 
         fx.update(dt)
         self.game_time += dt
+        self._tick_music()
 
         if self.player:
             self.player.update(dt)
