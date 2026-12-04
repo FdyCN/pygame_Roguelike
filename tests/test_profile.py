@@ -1,5 +1,6 @@
 """跨局档案：金币、永久强化、成就结算。"""
 import json
+import pygame
 import os
 
 from modules.achievements import ACHIEVEMENTS, settle
@@ -204,3 +205,58 @@ def test_locked_weapons_stay_out_of_upgrade_pool(game):
     from modules.weapons.weapons_data import WEAPONS_CONFIG
     locked = [v["name"] for k, v in WEAPONS_CONFIG.items() if k not in ("knife", "fireball")]
     assert not (set(locked) & names), f"出现了未解锁武器: {set(locked) & names}"
+
+
+def test_locked_hero_cannot_be_hovered(game, tmp_path):
+    """回归：锁着的英雄不能靠鼠标划过改选中（原来只有点击有校验）。"""
+    from modules.profile import Profile
+
+    game.profile = Profile(str(tmp_path / "p.json"))
+    menu = game.map_hero_select_menu
+    menu.profile = game.profile
+    menu.show()
+
+    from modules.hero_config import get_hero_list
+    menu.hero_rects = []
+    for i, h in enumerate(get_hero_list()):
+        menu.hero_rects.append((h["id"], pygame.Rect(i * 100, 0, 80, 80)))
+
+    locked = next(h["id"] for h in get_hero_list() if not menu._hero_unlocked(h["id"]))
+    rect = dict(menu.hero_rects)[locked]
+    menu.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=rect.center,
+                                         rel=(0, 0), buttons=(0, 0, 0)))
+    assert menu.selected_hero != locked, "hover 锁着的英雄不应该改变选中"
+
+
+def test_keyboard_skips_locked_heroes(game, tmp_path):
+    from modules.profile import Profile
+
+    game.profile = Profile(str(tmp_path / "p.json"))
+    menu = game.map_hero_select_menu
+    menu.profile = game.profile
+    menu.show()
+    for _ in range(12):
+        menu._step("hero", 1)
+        assert menu._hero_unlocked(menu.selected_hero), "方向键不能停到锁着的英雄上"
+
+
+def test_start_falls_back_to_unlocked(game, tmp_path):
+    from modules.profile import Profile
+
+    game.profile = Profile(str(tmp_path / "p.json"))
+    menu = game.map_hero_select_menu
+    menu.profile = game.profile
+    menu.show()
+    menu.selected_hero = "virtual_guy"     # 直接篡改成锁着的
+    menu.selected_map = "arena_ember"
+    assert menu.valid_selection() == ("arena_moss", "ninja_frog")
+
+
+def test_game_refuses_locked_start(game, tmp_path):
+    """最后一道防线：就算 UI 被绕过，Game 也不能用锁定内容开局。"""
+    from modules.profile import Profile
+
+    game.profile = Profile(str(tmp_path / "p.json"))
+    game._start_game_with_selection("arena_ember", "virtual_guy")
+    assert game.current_map == "arena_moss"
+    assert game.player.hero_type == "ninja_frog"

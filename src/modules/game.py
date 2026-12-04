@@ -147,6 +147,12 @@ class Game:
         fx.reset()
 
     def _start_game_with_selection(self, map_id, hero_id):
+        # 最后一道防线：拿锁着的内容开局一律回退到免费项
+        from .unlocks import status
+        if not status(self.profile, "hero", hero_id)[0]:
+            hero_id = "ninja_frog"
+        if not status(self.profile, "map", map_id)[0]:
+            map_id = "arena_moss"
         self.in_map_hero_select = False
         self.in_main_menu = False
         self.game_over = False

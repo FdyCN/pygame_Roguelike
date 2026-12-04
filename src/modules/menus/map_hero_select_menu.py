@@ -72,6 +72,9 @@ class MapHeroSelectMenu:
 
     def show(self):
         self.active = True
+        # 进界面先校正一次：选择项可能来自上次会话或未解锁的默认值
+        if self.profile is not None:
+            self._ensure_valid()
         resource_manager.play_sound("menu_select")
 
     def hide(self):
@@ -93,7 +96,7 @@ class MapHeroSelectMenu:
             elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                 resource_manager.play_sound("menu_select")
                 if self.on_start_game:
-                    self.on_start_game(self.selected_map, self.selected_hero)
+                    self.on_start_game(*self.valid_selection())
             elif event.key == pygame.K_ESCAPE:
                 if self.on_back:
                     self.on_back()
@@ -105,12 +108,14 @@ class MapHeroSelectMenu:
             # 锁定的那一栏不吃 hover，避免鼠标一飘就改了选择
             if not self.pinned["map"]:
                 for mid, rect in self.map_rects:
-                    if rect.collidepoint(event.pos) and self.selected_map != mid:
+                    if rect.collidepoint(event.pos) and self.selected_map != mid \
+                            and self._unlocked("map", mid):
                         self.selected_map = mid
                         resource_manager.play_sound("menu_move")
             if not self.pinned["hero"]:
                 for hid, rect in self.hero_rects:
-                    if rect.collidepoint(event.pos) and self.selected_hero != hid:
+                    if rect.collidepoint(event.pos) and self.selected_hero != hid \
+                            and self._unlocked("hero", hid):
                         self.selected_hero = hid
                         resource_manager.play_sound("menu_move")
             return None
@@ -127,7 +132,7 @@ class MapHeroSelectMenu:
             if self.start_btn.collidepoint(event.pos):
                 resource_manager.play_sound("menu_select")
                 if self.on_start_game:
-                    self.on_start_game(self.selected_map, self.selected_hero)
+                    self.on_start_game(*self.valid_selection())
                 return "start_game"
             if self.back_btn.collidepoint(event.pos):
                 resource_manager.play_sound("menu_select")
@@ -137,15 +142,40 @@ class MapHeroSelectMenu:
         return None
 
     def _step(self, kind, delta):
+        """只在已解锁的条目之间循环，锁着的直接跳过。"""
+        entries = [m["id"] for m in self.maps] if kind == "map" \
+            else [h["id"] for h in self.heroes]
+        unlocked = [e for e in entries if self._unlocked(kind, e)]
+        if not unlocked:
+            return
+        current = self.selected_map if kind == "map" else self.selected_hero
+        idx = unlocked.index(current) if current in unlocked else 0
+        nxt = unlocked[(idx + delta) % len(unlocked)]
         if kind == "map":
-            ids = [m["id"] for m in self.maps]
-            idx = ids.index(self.selected_map)
-            self.selected_map = ids[(idx + delta) % len(ids)]
+            self.selected_map = nxt
         else:
-            ids = [h["id"] for h in self.heroes]
-            idx = ids.index(self.selected_hero)
-            self.selected_hero = ids[(idx + delta) % len(ids)]
+            self.selected_hero = nxt
         resource_manager.play_sound("menu_move")
+
+    def valid_selection(self):
+        """返回 (map_id, hero_id)，保证都是已解锁的。
+
+        兜底用：就算选择被其它路径改成了锁着的内容，也不能真拿它开局。
+        """
+        self._ensure_valid()
+        return self.selected_map, self.selected_hero
+
+    def _ensure_valid(self):
+        if not self._map_unlocked(self.selected_map):
+            for m in self.maps:
+                if self._map_unlocked(m["id"]):
+                    self.selected_map = m["id"]
+                    break
+        if not self._hero_unlocked(self.selected_hero):
+            for h in self.heroes:
+                if self._hero_unlocked(h["id"]):
+                    self.selected_hero = h["id"]
+                    break
 
     def _click(self, kind, item_id):
         """点一下：选中并锁定；点已锁定的那一项：解锁。"""
